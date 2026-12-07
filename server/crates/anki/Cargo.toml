@@ -15,6 +15,7 @@ serde_json.workspace = true
 base64.workspace = true
 thiserror.workspace = true
 jp-core.workspace = true
+tokio = { version = "1", features = ["sync"] }
 
 [dev-dependencies]
 tokio = { workspace = true }

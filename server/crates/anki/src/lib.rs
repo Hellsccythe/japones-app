@@ -3,6 +3,7 @@
 
 pub mod apkg;
 pub mod connect;
+pub mod droid;
 pub mod review;
 #[cfg(test)]
 mod testing;
@@ -18,6 +19,12 @@ pub enum Error {
     NotRunning,
     #[error("O Anki não respondeu a tempo. Veja se há uma janela aberta nele.")]
     Busy,
+    #[error("O AnkiDroid não está instalado ou ainda não foi aberto.")]
+    DroidMissing,
+    #[error("Sem permissão para acessar o AnkiDroid.")]
+    DroidPermission,
+    #[error("O AnkiDroid só aceita outro pedido de sincronização depois de 2 minutos.")]
+    SyncTooSoon,
     #[error("Falta o add-on AnkiConnect no Anki.")]
     NoAddon,
     #[error("A versão do AnkiConnect ({0}) é antiga; atualize o add-on.")]
