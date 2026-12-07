@@ -9,6 +9,8 @@ const MESSAGES = {
 export function ankiMessage(err) {
   const code = String(err);
   if (MESSAGES[code]) return { text: MESSAGES[code], help: true };
+  if (code.includes('auth not configured'))
+    return { text: 'Faça login no AnkiWeb dentro do Anki (botão Sync) e tente de novo.', help: false };
   if (code.includes('valid api key must be provided'))
     return { text: 'O AnkiConnect pede uma chave (apiKey). Apague o valor de apiKey nas opções do add-on e reinicie o Anki.', help: true };
   const old = code.match(/^anki:incompatible:(\d+)$/);

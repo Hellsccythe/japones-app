@@ -4,6 +4,7 @@ App em Rust (Tauri 2), para Windows e Android, para estudar japonês a partir de
 
 - **Frases de exemplo**: busca frases reais no corpus [Tatoeba](https://tatoeba.org) (encontra qualquer conjugação: buscar `食べる` acha `食べました`, `食べたい`...) e completa com frases geradas por IA quando faltar: uma **IA local** (Gemma 4 via llama.cpp, offline) ou, online e opcional, o Claude ou qualquer modelo do [OpenRouter](https://openrouter.ai).
 - **Estudo dentro do app**: decks com revisão espaçada (FSRS, o mesmo algoritmo do Anki), frente e verso com furigana e áudio, limites diários, importação de `.apkg` e backup para levar os decks entre PC e celular. Não precisa do Anki.
+- **Ou os decks do seu Anki** (PC): em Estudar › **No Anki**, revise pelo app com o Anki aberto e o add-on [AnkiConnect](https://ankiweb.net/shared/info/2055492159). As respostas ficam no Anki, que sincroniza com o AnkiWeb.
 - **Anki**: envia direto para o Anki aberto (AnkiConnect) ou salva um `.apkg`. Os cards têm furigana (`{{furigana:}}`), tradução, nota e áudio opcional.
 - **PDF com furigana**: das frases selecionadas ou de um texto livre, com Typst.
 - **Áudio**: vozes VOICEVOX embutidas no app (VOICEVOX CORE, offline) ou o programa VOICEVOX aberto, para ouvir frases e textos e gravar o áudio nos cards.

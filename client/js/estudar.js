@@ -65,7 +65,7 @@ function startStudy(deck) {
   nextCard();
 }
 
-function leaveStudy() {
+export function leaveStudy() {
   studyDeck = null;
   studyCard = null;
   stopAudio();

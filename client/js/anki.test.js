@@ -17,3 +17,9 @@ test('an add-on protected by apiKey says what to do', () => {
   assert.match(m.text, /apiKey/);
   assert.equal(m.help, true);
 });
+
+test('syncing without an AnkiWeb login says where to log in', () => {
+  const m = ankiMessage('AnkiConnect: sync: auth not configured');
+  assert.match(m.text, /login no AnkiWeb dentro do Anki/);
+  assert.equal(m.help, false);
+});

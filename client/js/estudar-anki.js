@@ -1,0 +1,224 @@
+// "No Anki" mode of the Estudar tab: the decks of a running Anki, reviewed here
+// and recorded there (AnkiConnect). Anki does the syncing with AnkiWeb.
+
+import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid } from './api.js';
+import { ankiMessage } from './anki.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime } from './anki-view.js';
+import { openSection } from './config.js';
+import { tokensHtml } from './render.js';
+import { leaveStudy } from './estudar.js';
+
+let deck = null; // name of the deck being reviewed
+let card = null;
+let shown = false; // is the answer on screen?
+let answered = 0;
+let pending = Promise.resolve();
+
+const errorToast = (err, prefix = '') => {
+  const m = ankiMessage(err);
+  const actions = m.help ? [{ label: 'Ver como instalar', run: () => openSection('anki') }] : [];
+  toast(prefix + m.text, true, actions);
+};
+
+async function renderDecks() {
+  const num = (n, cls) => `<td class="n ${n ? cls : 'zero'}">${n}</td>`;
+  const row = (html) => `<tr><td colspan="4" class="empty">${html}</td></tr>`;
+  let decks;
+  try {
+    decks = await invoke('anki_decks');
+  } catch (err) {
+    $('#ankiDeckList').innerHTML = row(
+      `${escapeHtml(ankiMessage(err).text)} <button type="button" class="link" data-retry>Tentar de novo</button>`,
+    );
+    return;
+  }
+  $('#ankiDeckList').innerHTML =
+    decks
+      .map(
+        (d) => `<tr>
+      <td><button class="deck-name" data-deck="${escapeHtml(d.name)}" title="Estudar">${escapeHtml(d.name)}</button>${d.total ? `<span class="total">${d.total} cards</span>` : ''}</td>
+      ${num(d.new, 'new')}${num(d.learn, 'learn')}${num(d.review, 'due')}
+    </tr>`,
+      )
+      .join('') || row('Nenhum deck no Anki ainda.');
+}
+
+function showCard(next) {
+  card = next;
+  shown = false;
+  stopAudio();
+  const done = !card;
+  $('#ankiCard').classList.toggle('hidden', done);
+  $('#ankiShowRow').classList.toggle('hidden', done);
+  $('#ankiRateRow').classList.add('hidden');
+  $('#ankiDone').classList.toggle('hidden', !done);
+  if (done) return;
+
+  const ours = card.kind === 'ours';
+  $('#ankiOurs').classList.toggle('hidden', !ours);
+  $('#ankiFrame').classList.toggle('hidden', ours);
+  if (ours) {
+    $('#ankiSentence').innerHTML = tokensHtml(card.tokens, { ruby: false });
+    $('#ankiSentence').classList.remove('hidden');
+    $('#ankiWord').textContent = card.word;
+    $('#ankiFurigana').innerHTML = tokensHtml(card.tokens);
+    $('#ankiTranslation').textContent = card.translation;
+    $('#ankiNote').textContent = card.note;
+    $('#ankiBack').classList.add('hidden');
+  } else {
+    $('#ankiFrame').srcdoc = frameDoc(card.css, card.question);
+  }
+  $('#ankiRateRow').innerHTML = rateButtons(card.buttons)
+    .map((b) => `<button class="rate ${b.cls}" data-ease="${b.ease}"><small>${escapeHtml(b.label)}</small>${b.name}</button>`)
+    .join('');
+}
+
+function showAnswer() {
+  if (!card || shown) return;
+  shown = true;
+  if (card.kind === 'ours') {
+    // The furigana version replaces the plain sentence instead of repeating it.
+    $('#ankiSentence').classList.add('hidden');
+    $('#ankiBack').classList.remove('hidden');
+    if ($('#autoPlay').checked) $('#ankiPlay').click();
+  } else {
+    $('#ankiFrame').srcdoc = frameDoc(card.css, card.answer);
+  }
+  $('#ankiShowRow').classList.add('hidden');
+  $('#ankiRateRow').classList.remove('hidden');
+}
+
+async function sendAnswer(ease) {
+  if (!card || !shown) return;
+  const session = deck;
+  try {
+    const result = await invoke('anki_review_answer', { cardId: card.card_id, ease });
+    if (result.counted) answered++;
+    else toast('O card mudou no Anki; essa resposta não foi contada.', true);
+    if (deck === session) showCard(result.next);
+  } catch (err) {
+    errorToast(err, 'A última resposta pode não ter sido contada. ');
+    closeSession();
+    renderDecks();
+  }
+}
+
+// `pending` only changes when an answer really starts, so leaving waits for it.
+const rate = oneAtATime((ease) => (pending = sendAnswer(ease)));
+
+const sync = oneAtATime(async () => {
+  toast('Sincronizando… Se o Anki pedir uma sincronização completa, responda na janela dele.');
+  try {
+    await invoke('anki_sync');
+    toast('Sincronizado com o AnkiWeb.');
+  } catch (err) {
+    errorToast(err, 'Não sincronizou (as revisões já estão salvas no Anki). ');
+  }
+});
+
+async function start(name) {
+  try {
+    const first = await invoke('anki_review_start', { deck: name });
+    deck = name;
+    answered = 0;
+    $('#ankiDeckName').textContent = name;
+    $('#ankiDecks').classList.add('hidden');
+    $('#ankiSession').classList.remove('hidden');
+    showCard(first);
+  } catch (err) {
+    errorToast(err);
+  }
+}
+
+function closeSession() {
+  deck = null;
+  card = null;
+  stopAudio();
+  $('#ankiSession').classList.add('hidden');
+  $('#ankiDecks').classList.remove('hidden');
+}
+
+/** Leaves the review and, if something was answered, asks Anki to sync. */
+async function leave() {
+  if (!deck) return;
+  closeSession();
+  await pending;
+  if (answered) await sync();
+  answered = 0;
+  renderDecks();
+}
+
+function showMode(mode) {
+  for (const b of document.querySelectorAll('#studyMode button')) b.classList.toggle('on', b.dataset.v === mode);
+  $('#localStudy').classList.toggle('hidden', mode !== 'local');
+  $('#ankiStudy').classList.toggle('hidden', mode !== 'anki');
+  if (mode === 'anki') {
+    leaveStudy();
+    renderDecks();
+  } else leave();
+}
+
+const mode = () => ($('#ankiStudy').classList.contains('hidden') ? 'local' : 'anki');
+
+export function init() {
+  $('#studyMode').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b || b.dataset.v === mode()) return;
+    try {
+      localStorage.setItem('studyMode', b.dataset.v);
+    } catch {}
+    showMode(b.dataset.v);
+  });
+  document.querySelector('.tab[data-tab=estudar]').addEventListener('click', () => {
+    if (mode() === 'anki' && !deck) renderDecks();
+  });
+
+  $('#ankiDeckList').addEventListener('click', (e) => {
+    const name = e.target.closest('[data-deck]');
+    if (name) start(name.dataset.deck);
+    else if (e.target.closest('[data-retry]')) renderDecks();
+  });
+  $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
+  $('#ankiLeave').addEventListener('click', leave);
+  $('#ankiShow').addEventListener('click', showAnswer);
+  $('#ankiRateRow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ease]');
+    if (b) rate(Number(b.dataset.ease));
+  });
+  $('#ankiPlay').addEventListener('click', (e) => {
+    if (card?.kind !== 'ours') return;
+    const { audio_file: file, sentence } = card;
+    const button = e.currentTarget;
+    if (!file) return play(sentence, button);
+    busy(button, async () => {
+      const b64 = await invoke('anki_media', { filename: file });
+      if (!b64) return play(sentence, button);
+      const type = file.toLowerCase().endsWith('.mp3') ? 'mpeg' : 'wav';
+      await playUrl(`data:audio/${type};base64,${b64}`);
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!deck || !$('#tab-estudar').classList.contains('active')) return;
+    if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') leave();
+    else if (e.key === 'r' || e.key === 'R') $('#ankiPlay').click();
+    else if (!card) return;
+    else if (!shown && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      showAnswer();
+    } else if (shown) {
+      const ease = easeForKey(e.key, card.buttons);
+      if (ease) {
+        e.preventDefault();
+        rate(ease);
+      }
+    }
+  });
+
+  let stored = null;
+  try {
+    stored = localStorage.getItem('studyMode');
+  } catch {}
+  showMode(initialMode(stored, isAndroid));
+}

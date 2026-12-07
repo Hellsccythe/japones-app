@@ -57,6 +57,12 @@
 
     <!-- Estudar -->
     <section id="tab-estudar" class="panel">
+      <div id="studyMode" class="seg study-mode desktop-only">
+        <button type="button" data-v="local">Neste app</button>
+        <button type="button" data-v="anki">No Anki</button>
+      </div>
+
+      <div id="localStudy">
       <div id="deckView">
         <table class="decks">
           <thead><tr><th>Deck</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th><th></th></tr></thead>
@@ -113,6 +119,48 @@
           <button class="rate easy" data-r="4"><small></small>Fácil</button>
         </div>
         <div id="studyDone" class="empty hidden">Parabéns! Você terminou este deck por hoje.</div>
+      </div>
+      </div>
+
+      <div id="ankiStudy" class="hidden">
+        <div id="ankiDecks">
+          <table class="decks anki-decks">
+            <thead><tr><th>Deck do Anki</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th></tr></thead>
+            <tbody id="ankiDeckList"></tbody>
+          </table>
+          <div class="row">
+            <button type="button" id="ankiSync" class="secondary" data-icon="refresh">Sincronizar</button>
+          </div>
+          <p class="hint">O Anki precisa estar aberto: é ele que guarda o progresso e sincroniza com o AnkiWeb.
+            Para levar um deck deste app ao Anki, use Exportar .apkg e importe no Anki.</p>
+        </div>
+
+        <div id="ankiSession" class="study hidden">
+          <div class="study-top">
+            <button type="button" id="ankiLeave" class="link" data-icon="chevron-left">Decks</button>
+            <strong id="ankiDeckName"></strong>
+          </div>
+          <div id="ankiCard" class="card">
+            <div id="ankiOurs">
+              <div class="front">
+                <div id="ankiSentence" class="sentence jp"></div>
+                <div id="ankiWord" class="word"></div>
+              </div>
+              <div id="ankiBack" class="back hidden">
+                <div id="ankiFurigana" class="sentence jp"></div>
+                <div id="ankiTranslation" class="translation"></div>
+                <div id="ankiNote" class="meta"></div>
+                <button type="button" id="ankiPlay" class="btn-icon play" title="Ouvir (R)" aria-label="Ouvir" data-icon="volume"></button>
+              </div>
+            </div>
+            <iframe id="ankiFrame" class="hidden" sandbox="" title="Card do Anki"></iframe>
+          </div>
+          <div id="ankiShowRow" class="answer-row">
+            <button type="button" id="ankiShow">Mostrar resposta <kbd>Espaço</kbd></button>
+          </div>
+          <div id="ankiRateRow" class="answer-row hidden"></div>
+          <div id="ankiDone" class="empty hidden">Parabéns! Você terminou este deck por hoje.</div>
+        </div>
       </div>
     </section>
 

@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Estudar os decks do Anki dentro do app** (PC): na aba Estudar, escolha **No Anki**. A ordem, os limites do dia e os intervalos são os do Anki, que grava as respostas e sincroniza com o AnkiWeb. Precisa do Anki aberto com o add-on AnkiConnect.
+- **Enviar ao Anki** agora adiciona várias frases da mesma palavra (antes o Anki as tratava como duplicadas e recusava o envio).
 - **Primeiros passos perguntam como usar a IA**: baixar a IA local, usar o OpenRouter ou o Claude com a sua chave, ou “Agora não”. No PC a IA local vem sugerida; no celular nada vem marcado e a instalação espera a resposta. Dá para mudar depois em Configurações › IA.
 - Tamanhos abaixo de 1 GB aparecem em MB (antes, “0,0 GB”).
 - **Android**: o app respeita a barra de status, o notch e a barra de gestos (as janelas e a busca não ficam mais por baixo deles), e as opções de Configurações › IA cabem na tela do celular.
