@@ -22,6 +22,8 @@ fn request_error(e: reqwest::Error) -> Error {
 pub struct AnkiConnect {
     http: reqwest::Client,
     url: String,
+    /// How long a call may take: Anki stops answering while a dialog is open.
+    pub(crate) timeout: Duration,
 }
 
 impl AnkiConnect {
@@ -29,6 +31,7 @@ impl AnkiConnect {
         Self {
             http: reqwest::Client::new(),
             url: url.filter(|u| !u.is_empty()).unwrap_or_else(|| DEFAULT_URL.into()),
+            timeout: Duration::from_secs(10),
         }
     }
 
@@ -56,11 +59,17 @@ impl AnkiConnect {
         Ok(version)
     }
 
-    async fn call(&self, action: &str, params: Value) -> Result<Value> {
-        let resp: Value = self
-            .http
-            .post(&self.url)
-            .json(&json!({"action": action, "version": 6, "params": params}))
+    pub(crate) async fn call(&self, action: &str, params: Value) -> Result<Value> {
+        self.call_within(action, params, Some(self.timeout)).await
+    }
+
+    /// `limit: None` waits as long as Anki takes (a sync can be long).
+    pub(crate) async fn call_within(&self, action: &str, params: Value, limit: Option<Duration>) -> Result<Value> {
+        let mut request = self.http.post(&self.url).json(&json!({"action": action, "version": 6, "params": params}));
+        if let Some(limit) = limit {
+            request = request.timeout(limit);
+        }
+        let resp: Value = request
             .send()
             .await
             .map_err(request_error)?

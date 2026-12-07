@@ -3,6 +3,7 @@
 
 pub mod apkg;
 pub mod connect;
+pub mod review;
 #[cfg(test)]
 mod testing;
 
