@@ -1,0 +1,51 @@
+// Rules of the "No Anki" study mode (pure: no Tauri, no DOM).
+
+/** The study mode to show. AnkiConnect only exists on the PC. */
+export const initialMode = (stored, android) => (!android && stored === 'anki' ? 'anki' : 'local');
+
+// Anki's names for its buttons, by how many it offers (older schedulers offer 2 or 3).
+const NAMES = {
+  2: [['Errei', 'again'], ['Bom', 'good']],
+  3: [['Errei', 'again'], ['Bom', 'good'], ['Fácil', 'easy']],
+  4: [['Errei', 'again'], ['Difícil', 'hard'], ['Bom', 'good'], ['Fácil', 'easy']],
+};
+
+export function rateButtons(buttons) {
+  const names = NAMES[buttons.length] ?? NAMES[4];
+  return buttons.map((b, i) => ({ ease: b.ease, name: names[i][0], label: b.label, cls: names[i][1] }));
+}
+
+/** The ease a key answers with: Space/Enter is "Bom", a digit only if offered. */
+export function easeForKey(key, buttons) {
+  if (key === ' ' || key === 'Enter') {
+    const good = rateButtons(buttons).find((b) => b.cls === 'good');
+    return good?.ease ?? null;
+  }
+  return buttons.find((b) => String(b.ease) === key)?.ease ?? null;
+}
+
+/**
+ * A card of another note type as a document for an `<iframe sandbox="">`: the
+ * sandbox stops its scripts, and the policy stops it loading anything.
+ */
+export function frameDoc(css, html) {
+  const body = html.replace(/\[sound:[^\]]*\]|\[anki:play:[^\]]*\]/g, '');
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<style>body{margin:12px;text-align:center;background:#fff;color:#000;overflow-wrap:anywhere}${css}</style>
+</head><body class="card">${body}</body></html>`;
+}
+
+/** Wraps an async `fn` so calls made while it is running are ignored. */
+export function oneAtATime(fn) {
+  let running = false;
+  return async (...args) => {
+    if (running) return undefined;
+    running = true;
+    try {
+      return await fn(...args);
+    } finally {
+      running = false;
+    }
+  };
+}

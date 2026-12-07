@@ -11,3 +11,9 @@ test('known codes get a friendly message and the install help', () => {
 test('any other error passes through without help', () => {
   assert.deepEqual(ankiMessage('Error: disco cheio'), { text: 'Error: disco cheio', help: false });
 });
+
+test('an add-on protected by apiKey says what to do', () => {
+  const m = ankiMessage('AnkiConnect: valid api key must be provided');
+  assert.match(m.text, /apiKey/);
+  assert.equal(m.help, true);
+});

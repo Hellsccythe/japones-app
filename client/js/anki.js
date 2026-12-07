@@ -9,6 +9,8 @@ const MESSAGES = {
 export function ankiMessage(err) {
   const code = String(err);
   if (MESSAGES[code]) return { text: MESSAGES[code], help: true };
+  if (code.includes('valid api key must be provided'))
+    return { text: 'O AnkiConnect pede uma chave (apiKey). Apague o valor de apiKey nas opções do add-on e reinicie o Anki.', help: true };
   const old = code.match(/^anki:incompatible:(\d+)$/);
   if (old) return { text: `O AnkiConnect instalado (versão ${old[1]}) é antigo. Atualize o add-on.`, help: true };
   return { text: code, help: false };
