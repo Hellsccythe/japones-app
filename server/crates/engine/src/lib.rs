@@ -4,6 +4,7 @@
 //! Locks are never held across an `.await`, so the async methods are `Send`
 //! and can run as Tauri commands.
 
+mod anki_study;
 mod settings;
 mod setup;
 mod vocab;
@@ -17,6 +18,8 @@ use tts::embedded::EmbeddedTts;
 use jp_core::{Analyzer, Segment, Token};
 use serde::{Deserialize, Serialize};
 
+pub use anki::review::DeckStats as AnkiDeck;
+pub use anki_study::{AnkiAnswer, AnkiButton, AnkiCardView, AnkiContent};
 pub use settings::{PosColors, Settings};
 pub use setup::{RecommendedSetup, SetupItem};
 pub use vocab::VocabEntry;
@@ -712,6 +715,39 @@ impl Engine {
     pub async fn anki_test(&self) -> Result<u32> {
         let client = anki::AnkiConnect::new(Some(self.settings().anki_connect_url.clone()));
         Ok(client.check().await?)
+    }
+
+    // ---- study of Anki's decks, on a running Anki ----
+
+    fn anki_client(&self) -> anki::AnkiConnect {
+        anki::AnkiConnect::new(Some(self.settings().anki_connect_url.clone()))
+    }
+
+    pub async fn anki_decks(&self) -> Result<Vec<anki::review::DeckStats>> {
+        Ok(self.anki_client().review_decks().await?)
+    }
+
+    pub async fn anki_review_start(&self, deck: &str) -> Result<Option<AnkiCardView>> {
+        self.anki_client().start_review(deck).await?;
+        self.anki_review_current().await
+    }
+
+    pub async fn anki_review_current(&self) -> Result<Option<AnkiCardView>> {
+        let card = self.anki_client().current_card().await?;
+        card.map(|c| anki_study::view_of(&self.analyzer, c)).transpose()
+    }
+
+    pub async fn anki_review_answer(&self, card_id: i64, ease: u8) -> Result<AnkiAnswer> {
+        let counted = matches!(self.anki_client().answer(card_id, ease).await?, anki::review::Answered::Counted);
+        Ok(AnkiAnswer { counted, next: self.anki_review_current().await? })
+    }
+
+    pub async fn anki_media(&self, filename: &str) -> Result<Option<Vec<u8>>> {
+        Ok(self.anki_client().media(filename).await?)
+    }
+
+    pub async fn anki_sync(&self) -> Result<()> {
+        Ok(self.anki_client().sync().await?)
     }
 
     // ---- study (decks inside the app) ----
