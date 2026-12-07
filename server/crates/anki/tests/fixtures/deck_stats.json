@@ -1,0 +1,21 @@
+{
+ "result": {
+  "1796663183953": {
+   "deck_id": 1796663183953,
+   "name": "Teste",
+   "new_count": 4,
+   "learn_count": 0,
+   "review_count": 0,
+   "total_in_deck": 0
+  },
+  "1796663183954": {
+   "deck_id": 1796663183954,
+   "name": "日本",
+   "new_count": 4,
+   "learn_count": 0,
+   "review_count": 0,
+   "total_in_deck": 4
+  }
+ },
+ "error": null
+}

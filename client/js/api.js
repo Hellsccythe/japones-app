@@ -57,3 +57,10 @@ export async function play(text, btn) {
 }
 
 export const stopAudio = () => currentAudio?.pause();
+
+/** Plays a ready audio URL (a file from Anki), stopping any other. */
+export function playUrl(url) {
+  currentAudio?.pause();
+  currentAudio = new Audio(url);
+  return currentAudio.play();
+}

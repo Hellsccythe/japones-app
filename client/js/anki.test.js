@@ -11,3 +11,19 @@ test('known codes get a friendly message and the install help', () => {
 test('any other error passes through without help', () => {
   assert.deepEqual(ankiMessage('Error: disco cheio'), { text: 'Error: disco cheio', help: false });
 });
+
+test('an add-on protected by apiKey says what to do', () => {
+  const m = ankiMessage('AnkiConnect: valid api key must be provided');
+  assert.match(m.text, /apiKey/);
+  assert.equal(m.help, true);
+});
+
+test('syncing without an AnkiWeb login says where to log in', () => {
+  const m = ankiMessage('AnkiConnect: sync: auth not configured');
+  assert.match(m.text, /login no AnkiWeb dentro do Anki/);
+  assert.equal(m.help, false);
+});
+
+test('a busy Anki is not reported as closed', () => {
+  assert.deepEqual(ankiMessage('anki:busy'), { text: 'O Anki não respondeu a tempo. Veja se há uma janela aberta nele.', help: false });
+});

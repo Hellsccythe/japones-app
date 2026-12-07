@@ -173,6 +173,37 @@ async fn anki_test(engine: State<'_, Engine>) -> CmdResult<u32> {
 }
 
 #[tauri::command]
+async fn anki_decks(engine: State<'_, Engine>) -> CmdResult<Vec<engine::AnkiDeck>> {
+    engine.anki_decks().await.map_err(|e| engine::error_text(&e))
+}
+
+#[tauri::command]
+async fn anki_review_start(engine: State<'_, Engine>, deck: String) -> CmdResult<Option<engine::AnkiCardView>> {
+    engine.anki_review_start(&deck).await.map_err(|e| engine::error_text(&e))
+}
+
+#[tauri::command]
+async fn anki_review_current(engine: State<'_, Engine>) -> CmdResult<Option<engine::AnkiCardView>> {
+    engine.anki_review_current().await.map_err(|e| engine::error_text(&e))
+}
+
+#[tauri::command]
+async fn anki_review_answer(engine: State<'_, Engine>, card_id: i64, ease: u8) -> CmdResult<engine::AnkiAnswer> {
+    engine.anki_review_answer(card_id, ease).await.map_err(|e| engine::error_text(&e))
+}
+
+#[tauri::command]
+async fn anki_media(engine: State<'_, Engine>, filename: String) -> CmdResult<Option<String>> {
+    let file = engine.anki_media(&filename).await.map_err(|e| engine::error_text(&e))?;
+    Ok(file.map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+#[tauri::command]
+async fn anki_sync(engine: State<'_, Engine>) -> CmdResult<()> {
+    engine.anki_sync().await.map_err(|e| engine::error_text(&e))
+}
+
+#[tauri::command]
 async fn export_apkg(app: tauri::AppHandle, engine: State<'_, Engine>, path: FilePath, cards: Vec<CardInput>, with_audio: bool) -> CmdResult<()> {
     output(&app, &path, |p| async move { engine.export_apkg(&p, &cards, with_audio).await.map_err(err) }).await
 }
@@ -385,6 +416,12 @@ pub fn run() {
             speakers,
             export_anki_connect,
             anki_test,
+            anki_decks,
+            anki_review_start,
+            anki_review_current,
+            anki_review_answer,
+            anki_media,
+            anki_sync,
             export_apkg,
             export_pdf,
             export_text_pdf,
