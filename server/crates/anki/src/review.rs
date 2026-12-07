@@ -46,41 +46,20 @@ fn text(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_string()
 }
 
+/// Where the study screen takes its cards from: a running Anki on the PC,
+/// AnkiDroid on the phone.
+#[allow(async_fn_in_trait)] // only used with concrete types
+pub trait Reviewer {
+    async fn review_decks(&self) -> Result<Vec<DeckStats>>;
+    async fn start_review(&self, deck: &str) -> Result<()>;
+    /// `None` when there is nothing left to review.
+    async fn current_card(&self) -> Result<Option<CurrentCard>>;
+    async fn answer(&self, card_id: i64, ease: u8) -> Result<Answered>;
+    async fn media(&self, filename: &str) -> Result<Option<Vec<u8>>>;
+    async fn sync(&self) -> Result<()>;
+}
+
 impl AnkiConnect {
-    /// Every deck, sorted by full name.
-    pub async fn review_decks(&self) -> Result<Vec<DeckStats>> {
-        self.check().await?;
-        let ids: HashMap<String, i64> = serde_json::from_value(self.quick("deckNamesAndIds", json!({})).await?)?;
-        let names: Vec<&String> = ids.keys().collect();
-        let stats = self.quick("getDeckStats", json!({"decks": names})).await?;
-        let mut decks: Vec<DeckStats> = ids
-            .iter()
-            .filter_map(|(name, id)| {
-                // The stats' own `name` is only the last level.
-                let s = stats.get(id.to_string())?;
-                let n = |key: &str| s[key].as_u64().unwrap_or(0) as u32;
-                Some(DeckStats {
-                    name: name.clone(),
-                    new: n("new_count"),
-                    learn: n("learn_count"),
-                    review: n("review_count"),
-                    total: n("total_in_deck"),
-                })
-            })
-            .collect();
-        decks.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(decks)
-    }
-
-    /// Opens Anki's review screen for `deck`.
-    pub async fn start_review(&self, deck: &str) -> Result<()> {
-        self.check().await?;
-        match self.quick("guiDeckReview", json!({"name": deck})).await?.as_bool() {
-            Some(true) => Ok(()),
-            _ => Err(Error::Connect(format!("não consegui abrir o deck {deck}"))),
-        }
-    }
-
     /// The card Anki is showing; `None` when there is nothing left to review.
     async fn shown_card(&self) -> Result<Option<CurrentCard>> {
         let card = match self.quick("guiCurrentCard", json!({})).await {
@@ -105,9 +84,45 @@ impl AnkiConnect {
             css: text(&card["css"]),
         }))
     }
+}
 
-    /// [`Self::shown_card`], starting Anki's timer for it.
-    pub async fn current_card(&self) -> Result<Option<CurrentCard>> {
+impl Reviewer for AnkiConnect {
+    /// Every deck, sorted by full name.
+    async fn review_decks(&self) -> Result<Vec<DeckStats>> {
+        self.check().await?;
+        let ids: HashMap<String, i64> = serde_json::from_value(self.quick("deckNamesAndIds", json!({})).await?)?;
+        let names: Vec<&String> = ids.keys().collect();
+        let stats = self.quick("getDeckStats", json!({"decks": names})).await?;
+        let mut decks: Vec<DeckStats> = ids
+            .iter()
+            .filter_map(|(name, id)| {
+                // The stats' own `name` is only the last level.
+                let s = stats.get(id.to_string())?;
+                let n = |key: &str| s[key].as_u64().unwrap_or(0) as u32;
+                Some(DeckStats {
+                    name: name.clone(),
+                    new: n("new_count"),
+                    learn: n("learn_count"),
+                    review: n("review_count"),
+                    total: n("total_in_deck"),
+                })
+            })
+            .collect();
+        decks.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(decks)
+    }
+
+    /// Opens Anki's review screen for `deck`.
+    async fn start_review(&self, deck: &str) -> Result<()> {
+        self.check().await?;
+        match self.quick("guiDeckReview", json!({"name": deck})).await?.as_bool() {
+            Some(true) => Ok(()),
+            _ => Err(Error::Connect(format!("não consegui abrir o deck {deck}"))),
+        }
+    }
+
+    /// The card on screen, starting Anki's timer for it.
+    async fn current_card(&self) -> Result<Option<CurrentCard>> {
         let card = self.shown_card().await?;
         if card.is_some() {
             self.quick("guiStartCardTimer", json!({})).await?;
@@ -116,7 +131,7 @@ impl AnkiConnect {
     }
 
     /// Answers `card_id` with `ease`, if it is still the card on screen.
-    pub async fn answer(&self, card_id: i64, ease: u8) -> Result<Answered> {
+    async fn answer(&self, card_id: i64, ease: u8) -> Result<Answered> {
         if self.shown_card().await?.map(|c| c.card_id) != Some(card_id) {
             return Ok(Answered::CardChanged);
         }
@@ -139,7 +154,7 @@ impl AnkiConnect {
     }
 
     /// A file of the collection's media folder.
-    pub async fn media(&self, filename: &str) -> Result<Option<Vec<u8>>> {
+    async fn media(&self, filename: &str) -> Result<Option<Vec<u8>>> {
         let data = self.quick("retrieveMediaFile", json!({"filename": filename})).await?;
         match data.as_str() {
             Some(b64) => base64::engine::general_purpose::STANDARD
@@ -151,7 +166,7 @@ impl AnkiConnect {
     }
 
     /// Anki syncs with AnkiWeb using its own login.
-    pub async fn sync(&self) -> Result<()> {
+    async fn sync(&self) -> Result<()> {
         self.call("sync", json!({})).await.map(drop)
     }
 }

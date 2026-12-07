@@ -174,33 +174,33 @@ async fn anki_test(engine: State<'_, Engine>) -> CmdResult<u32> {
 
 #[tauri::command]
 async fn anki_decks(engine: State<'_, Engine>) -> CmdResult<Vec<engine::AnkiDeck>> {
-    engine.anki_decks().await.map_err(|e| engine::error_text(&e))
+    engine.anki_decks(&engine.anki_client()).await.map_err(|e| engine::error_text(&e))
 }
 
 #[tauri::command]
 async fn anki_review_start(engine: State<'_, Engine>, deck: String) -> CmdResult<Option<engine::AnkiCardView>> {
-    engine.anki_review_start(&deck).await.map_err(|e| engine::error_text(&e))
+    engine.anki_review_start(&engine.anki_client(), &deck).await.map_err(|e| engine::error_text(&e))
 }
 
 #[tauri::command]
 async fn anki_review_current(engine: State<'_, Engine>) -> CmdResult<Option<engine::AnkiCardView>> {
-    engine.anki_review_current().await.map_err(|e| engine::error_text(&e))
+    engine.anki_review_current(&engine.anki_client()).await.map_err(|e| engine::error_text(&e))
 }
 
 #[tauri::command]
 async fn anki_review_answer(engine: State<'_, Engine>, card_id: i64, ease: u8) -> CmdResult<engine::AnkiAnswer> {
-    engine.anki_review_answer(card_id, ease).await.map_err(|e| engine::error_text(&e))
+    engine.anki_review_answer(&engine.anki_client(), card_id, ease).await.map_err(|e| engine::error_text(&e))
 }
 
 #[tauri::command]
 async fn anki_media(engine: State<'_, Engine>, filename: String) -> CmdResult<Option<String>> {
-    let file = engine.anki_media(&filename).await.map_err(|e| engine::error_text(&e))?;
+    let file = engine.anki_media(&engine.anki_client(), &filename).await.map_err(|e| engine::error_text(&e))?;
     Ok(file.map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 #[tauri::command]
 async fn anki_sync(engine: State<'_, Engine>) -> CmdResult<()> {
-    engine.anki_sync().await.map_err(|e| engine::error_text(&e))
+    engine.anki_sync(&engine.anki_client()).await.map_err(|e| engine::error_text(&e))
 }
 
 #[tauri::command]
