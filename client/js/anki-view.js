@@ -1,7 +1,23 @@
 // Rules of the "No Anki" study mode (pure: no Tauri, no DOM).
 
-/** The study mode to show. AnkiConnect only exists on the PC. */
-export const initialMode = (stored, android) => (!android && stored === 'anki' ? 'anki' : 'local');
+/** The study mode to show: the one chosen last time. */
+export const initialMode = (stored) => (stored === 'anki' ? 'anki' : 'local');
+
+/** What differs between a running Anki (PC) and AnkiDroid, which reports no sync result. */
+export const texts = (android) =>
+  android
+    ? {
+        hint: 'Quem guarda o progresso e sincroniza com o AnkiWeb é o AnkiDroid. Para levar um deck deste app para lá, salve o .apkg e abra no AnkiDroid.',
+        syncing: 'Pedindo ao AnkiDroid para sincronizar…',
+        synced: 'Pedi ao AnkiDroid para sincronizar. Confira o resultado nele.',
+        syncFailed: 'Não pedi a sincronização (as revisões já estão salvas no AnkiDroid). ',
+      }
+    : {
+        hint: 'O Anki precisa estar aberto: é ele que guarda o progresso e sincroniza com o AnkiWeb. Para levar um deck deste app ao Anki, use Exportar .apkg e importe no Anki.',
+        syncing: 'Sincronizando… Se o Anki pedir uma sincronização completa, responda na janela dele.',
+        synced: 'Sincronizado com o AnkiWeb.',
+        syncFailed: 'Não sincronizou (as revisões já estão salvas no Anki). ',
+      };
 
 // Anki's names for its buttons, by how many it offers (older schedulers offer 2 or 3).
 const NAMES = {

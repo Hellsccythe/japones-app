@@ -57,7 +57,7 @@
 
     <!-- Estudar -->
     <section id="tab-estudar" class="panel">
-      <div id="studyMode" class="seg study-mode desktop-only">
+      <div id="studyMode" class="seg study-mode">
         <button type="button" data-v="local">Neste app</button>
         <button type="button" data-v="anki">No Anki</button>
       </div>
@@ -131,8 +131,7 @@
           <div class="row">
             <button type="button" id="ankiSync" class="secondary" data-icon="refresh">Sincronizar</button>
           </div>
-          <p class="hint">O Anki precisa estar aberto: é ele que guarda o progresso e sincroniza com o AnkiWeb.
-            Para levar um deck deste app ao Anki, use Exportar .apkg e importe no Anki.</p>
+          <p id="ankiHint" class="hint"></p>
         </div>
 
         <div id="ankiSession" class="study hidden">

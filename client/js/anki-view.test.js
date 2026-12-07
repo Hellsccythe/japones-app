@@ -1,11 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts } from './anki-view.js';
 
-test('mode is remembered, and the phone stays local', () => {
-  assert.equal(initialMode(null, false), 'local');
-  assert.equal(initialMode('anki', false), 'anki');
-  assert.equal(initialMode('anki', true), 'local');
+test('mode is remembered, on the PC and on the phone', () => {
+  assert.equal(initialMode(null), 'local');
+  assert.equal(initialMode('anki'), 'anki');
+});
+
+test('the phone only says it asked AnkiDroid to sync', () => {
+  assert.match(texts(true).synced, /Pedi ao AnkiDroid/);
+  assert.doesNotMatch(texts(true).synced, /^Sincronizado/);
+  assert.match(texts(true).hint, /AnkiDroid/);
+  assert.match(texts(true).syncFailed, /AnkiDroid/);
+  assert.equal(texts(false).synced, 'Sincronizado com o AnkiWeb.');
 });
 
 test('button names follow how many Anki offers', () => {
