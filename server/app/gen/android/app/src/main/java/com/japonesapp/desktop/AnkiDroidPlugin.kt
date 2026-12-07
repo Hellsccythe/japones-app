@@ -25,6 +25,7 @@ class QueryArgs {
   lateinit var path: String
   var selection: String? = null
   var args: Array<String> = arrayOf()
+  var projection: Array<String>? = null
 }
 
 @InvokeArg
@@ -41,8 +42,9 @@ class AnswerArgs {
  */
 @TauriPlugin(permissions = [Permission(strings = [ACCESS], alias = "anki")])
 class AnkiDroidPlugin(private val activity: Activity) : Plugin(activity) {
-  // AnkiDroid may take a while to start: never on the main thread.
-  private val io = Executors.newSingleThreadExecutor()
+  // AnkiDroid may take a while to start: never on the main thread. A pool, so a
+  // call stuck in AnkiDroid doesn't hold up the next ones.
+  private val io = Executors.newCachedThreadPool()
 
   private fun granted() = activity.checkSelfPermission(ACCESS) == PackageManager.PERMISSION_GRANTED
 
@@ -89,7 +91,7 @@ class AnkiDroidPlugin(private val activity: Activity) : Plugin(activity) {
       val args = q.args.takeIf { it.isNotEmpty() }
       val reply = JSObject()
       // No cursor (and no "rows") when there is no AnkiDroid to answer.
-      activity.contentResolver.query(Uri.parse(BASE + q.path), null, q.selection, args, null)?.use { cursor ->
+      activity.contentResolver.query(Uri.parse(BASE + q.path), q.projection, q.selection, args, null)?.use { cursor ->
         val rows = JSArray()
         while (cursor.moveToNext()) {
           val row = JSObject()

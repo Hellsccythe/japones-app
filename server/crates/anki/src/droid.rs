@@ -20,17 +20,25 @@ pub trait Bridge {
     async fn call(&self, command: &str, args: Value) -> std::result::Result<Value, String>;
 }
 
+/// The card on screen, when it was handed over and its review count then.
+#[derive(Clone, Copy)]
+struct Shown {
+    card: i64,
+    since: Instant,
+    reps: Option<i64>,
+}
+
 #[derive(Default)]
 struct State {
     deck: Option<i64>,
-    /// The card on screen and when it was handed over.
-    shown: Option<(i64, Instant)>,
+    shown: Option<Shown>,
     last_sync: Option<Instant>,
 }
 
 pub struct AnkiDroid<B: Bridge> {
     bridge: B,
     state: Mutex<State>,
+    timeout: Duration,
 }
 
 /// Provider values all arrive as text.
@@ -42,6 +50,15 @@ fn number(row: &Value, column: &str) -> Result<i64> {
     text(row, column).parse().map_err(|_| Error::Droid(format!("resposta sem {column}")))
 }
 
+fn failure(message: String) -> Error {
+    match message.as_str() {
+        "permission" => Error::DroidPermission,
+        // Installed but never opened: it has no collection yet.
+        m if m.contains("storage is not configured") => Error::DroidMissing,
+        _ => Error::Droid(message),
+    }
+}
+
 /// A card is a note plus a template position; this still fits JavaScript's integers.
 fn card_id(note: i64, ord: i64) -> i64 {
     note * 1000 + ord
@@ -49,21 +66,32 @@ fn card_id(note: i64, ord: i64) -> i64 {
 
 impl<B: Bridge> AnkiDroid<B> {
     pub fn new(bridge: B) -> Self {
-        Self { bridge, state: Mutex::default() }
+        Self { bridge, state: Mutex::default(), timeout: Duration::from_secs(20) }
     }
 
     /// Shows Android's permission dialog if needed.
     pub async fn request_permission(&self) -> Result<bool> {
-        Ok(self.call("requestPermission", json!({})).await?["granted"] == true)
+        // No time limit: it waits for the person to answer the dialog.
+        let reply = self.bridge.call("requestPermission", json!({})).await.map_err(failure)?;
+        Ok(reply["granted"] == true)
     }
 
     async fn call(&self, command: &str, args: Value) -> Result<Value> {
-        self.bridge.call(command, args).await.map_err(|e| match e.as_str() {
-            "permission" => Error::DroidPermission,
-            // Installed but never opened: it has no collection yet.
-            _ if e.contains("storage is not configured") => Error::DroidMissing,
-            _ => Error::Droid(e),
-        })
+        // A provider stuck behind AnkiDroid's own work must not freeze the screen.
+        match tokio::time::timeout(self.timeout, self.bridge.call(command, args)).await {
+            Ok(reply) => reply.map_err(failure),
+            Err(_) => Err(Error::Droid("não respondeu a tempo".into())),
+        }
+    }
+
+    /// How many times the card was reviewed; `None` where AnkiDroid doesn't say.
+    async fn reps(&self, note: i64, ord: i64) -> Result<Option<i64>> {
+        let args = json!({"path": format!("notes/{note}/cards/{ord}"), "selection": null, "args": [], "projection": ["reps"]});
+        match self.call("query", args).await {
+            Ok(reply) => Ok(reply["rows"][0]["reps"].as_str().and_then(|n| n.parse().ok())),
+            Err(Error::Droid(_)) => Ok(None), // an older version without the column
+            Err(e) => Err(e),
+        }
     }
 
     async fn query(&self, path: &str, selection: Option<&str>, args: &[String]) -> Result<Vec<Value>> {
@@ -144,7 +172,8 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
             answer: text(&faces, "answer").into(),
             css: text(&model, "css").into(),
         };
-        state.shown = Some((card.card_id, Instant::now()));
+        let reps = self.reps(note_id, ord).await?;
+        state.shown = Some(Shown { card: card.card_id, since: Instant::now(), reps });
         Ok(Some(card))
     }
 
@@ -156,7 +185,14 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
         if card_id(note_id, ord) != id {
             return Ok(Answered::CardChanged);
         }
-        let took = state.shown.filter(|(shown, _)| *shown == id).map_or(0, |(_, since)| since.elapsed().as_millis() as u64);
+        let shown = state.shown.filter(|s| s.card == id);
+        // The same card can be next again after being answered in AnkiDroid.
+        if let Some(before) = shown.and_then(|s| s.reps) {
+            if self.reps(note_id, ord).await?.is_some_and(|now| now != before) {
+                return Ok(Answered::CardChanged);
+            }
+        }
+        let took = shown.map_or(0, |s| s.since.elapsed().as_millis() as u64);
         let done = self.call("answer", json!({"noteId": note_id, "ord": ord, "ease": ease, "tookMs": took})).await?;
         if done["updated"].as_u64().unwrap_or(0) == 0 {
             return Err(Error::Droid("não gravou a resposta".into()));
@@ -200,12 +236,17 @@ mod tests {
 
     struct Fake {
         log: Log,
+        /// A command AnkiDroid never answers.
+        hang: Option<&'static str>,
         reply: Box<dyn Fn(&str, &Value) -> Option<Reply> + Send + Sync>,
     }
 
     impl Bridge for Fake {
         async fn call(&self, command: &str, args: Value) -> Reply {
             self.log.lock().unwrap().push((command.into(), args.clone()));
+            if self.hang == Some(command) {
+                std::future::pending::<()>().await;
+            }
             (self.reply)(command, &args).unwrap_or_else(|| Ok(usual(command, &args)))
         }
     }
@@ -213,6 +254,9 @@ mod tests {
     /// What AnkiDroid 2.25.3 answered in the emulator.
     fn usual(command: &str, args: &Value) -> Value {
         let path = args["path"].as_str().unwrap_or_default();
+        if args["projection"].is_array() {
+            return json!({"rows": [{"reps": "1"}]});
+        }
         match (command, path) {
             ("status", _) => json!({"installed": true, "granted": true}),
             ("requestPermission", _) => json!({"granted": true}),
@@ -241,7 +285,7 @@ mod tests {
 
     fn droid_with(reply: impl Fn(&str, &Value) -> Option<Reply> + Send + Sync + 'static) -> (AnkiDroid<Fake>, Log) {
         let log = Log::default();
-        (AnkiDroid::new(Fake { log: log.clone(), reply: Box::new(reply) }), log)
+        (AnkiDroid::new(Fake { log: log.clone(), hang: None, reply: Box::new(reply) }), log)
     }
 
     fn droid() -> (AnkiDroid<Fake>, Log) {
@@ -357,5 +401,40 @@ mod tests {
         let (d, _) = droid();
         assert!(d.media("a.wav").await.unwrap().is_none());
         assert!(d.request_permission().await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_card_answered_elsewhere_that_comes_back_is_not_counted() {
+        // "Again" in AnkiDroid with nothing else due: the same card is next, reviewed once more.
+        let reps = Arc::new(Mutex::new(1));
+        let now = reps.clone();
+        let (d, log) = droid_with(move |_, a| {
+            a["projection"].is_array().then(|| Ok(json!({"rows": [{"reps": now.lock().unwrap().to_string()}]})))
+        });
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        *reps.lock().unwrap() = 2;
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::CardChanged));
+        assert!(calls(&log, "answer").is_empty());
+        // Once shown again, it can be answered.
+        d.current_card().await.unwrap();
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+    }
+
+    #[tokio::test]
+    async fn an_older_ankidroid_without_the_review_count_still_answers() {
+        let (d, _) = droid_with(|_, a| a["projection"].is_array().then(|| Err("Queue \"reps\" is unknown".into())));
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+    }
+
+    #[tokio::test]
+    async fn a_silent_ankidroid_does_not_hang_the_screen() {
+        let (mut d, _) = droid();
+        d.bridge.hang = Some("query");
+        d.timeout = std::time::Duration::from_millis(20);
+        let reply = tokio::time::timeout(std::time::Duration::from_secs(2), d.review_decks()).await.expect("hung");
+        assert_eq!(reply.unwrap_err().to_string(), "AnkiDroid: não respondeu a tempo");
     }
 }
