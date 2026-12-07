@@ -50,9 +50,9 @@ impl AnkiConnect {
     /// Every deck, sorted by full name.
     pub async fn review_decks(&self) -> Result<Vec<DeckStats>> {
         self.check().await?;
-        let ids: HashMap<String, i64> = serde_json::from_value(self.call("deckNamesAndIds", json!({})).await?)?;
+        let ids: HashMap<String, i64> = serde_json::from_value(self.quick("deckNamesAndIds", json!({})).await?)?;
         let names: Vec<&String> = ids.keys().collect();
-        let stats = self.call("getDeckStats", json!({"decks": names})).await?;
+        let stats = self.quick("getDeckStats", json!({"decks": names})).await?;
         let mut decks: Vec<DeckStats> = ids
             .iter()
             .filter_map(|(name, id)| {
@@ -75,7 +75,7 @@ impl AnkiConnect {
     /// Opens Anki's review screen for `deck`.
     pub async fn start_review(&self, deck: &str) -> Result<()> {
         self.check().await?;
-        match self.call("guiDeckReview", json!({"name": deck})).await?.as_bool() {
+        match self.quick("guiDeckReview", json!({"name": deck})).await?.as_bool() {
             Some(true) => Ok(()),
             _ => Err(Error::Connect(format!("não consegui abrir o deck {deck}"))),
         }
@@ -83,7 +83,7 @@ impl AnkiConnect {
 
     /// The card Anki is showing; `None` when there is nothing left to review.
     async fn shown_card(&self) -> Result<Option<CurrentCard>> {
-        let card = match self.call("guiCurrentCard", json!({})).await {
+        let card = match self.quick("guiCurrentCard", json!({})).await {
             Ok(card) => card,
             // How the add-on says "no card" outside the review screen.
             Err(Error::Connect(e)) if e.contains("review is not currently active") => return Ok(None),
@@ -110,7 +110,7 @@ impl AnkiConnect {
     pub async fn current_card(&self) -> Result<Option<CurrentCard>> {
         let card = self.shown_card().await?;
         if card.is_some() {
-            self.call("guiStartCardTimer", json!({})).await?;
+            self.quick("guiStartCardTimer", json!({})).await?;
         }
         Ok(card)
     }
@@ -122,7 +122,7 @@ impl AnkiConnect {
         }
         // In a `multi`, Anki only replies after the answer is really recorded.
         let done = self
-            .call(
+            .quick(
                 "multi",
                 json!({"actions": [
                     {"action": "guiShowAnswer", "version": 6},
@@ -140,7 +140,7 @@ impl AnkiConnect {
 
     /// A file of the collection's media folder.
     pub async fn media(&self, filename: &str) -> Result<Option<Vec<u8>>> {
-        let data = self.call("retrieveMediaFile", json!({"filename": filename})).await?;
+        let data = self.quick("retrieveMediaFile", json!({"filename": filename})).await?;
         match data.as_str() {
             Some(b64) => base64::engine::general_purpose::STANDARD
                 .decode(b64)
@@ -152,7 +152,7 @@ impl AnkiConnect {
 
     /// Anki syncs with AnkiWeb using its own login.
     pub async fn sync(&self) -> Result<()> {
-        self.call_within("sync", json!({}), None).await.map(drop)
+        self.call("sync", json!({})).await.map(drop)
     }
 }
 
@@ -290,7 +290,7 @@ mod tests {
         });
         let mut client = AnkiConnect::new(Some(url));
         client.timeout = std::time::Duration::from_millis(200);
-        assert!(matches!(client.current_card().await, Err(Error::NotRunning)));
+        assert!(matches!(client.current_card().await, Err(Error::Busy)));
     }
 
     #[tokio::test]

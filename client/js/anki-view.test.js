@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest } from './anki-view.js';
 
 test('mode is remembered, and the phone stays local', () => {
   assert.equal(initialMode(null, false), 'local');
@@ -55,4 +55,27 @@ test('a double press answers once, and the next press works again', async () => 
   release();
   await second;
   assert.equal(calls, 2);
+});
+
+test('only the newest request may open its session', () => {
+  const claim = latest();
+  const first = claim.take();
+  const second = claim.take();
+  assert.equal(first(), false);
+  assert.equal(second(), true);
+  claim.drop(); // the person left the screen while it was loading
+  assert.equal(second(), false);
+});
+
+test('a card cannot send the frame to another page', () => {
+  const doc = frameDoc('', [
+    '<meta http-equiv="refresh" content="0;url=https://evil.example">',
+    '<<meta>meta http-equiv=refresh content="0;url=https://evil.example">',
+    '<base href=https://evil.example><link rel=prefetch href="https://evil.example">',
+    "<a href='https://evil.example'>um</a><a/href=https://evil.example>dois</a>",
+    '<svg><a xlink:href="https://evil.example">tres</a></svg>',
+  ].join(''));
+  assert.equal(doc.match(/<meta/g).length, 2); // only ours: charset and policy
+  assert.doesNotMatch(doc, /<base|<link|href\s*=/i);
+  for (const text of ['um', 'dois', 'tres']) assert.ok(doc.includes(text));
 });

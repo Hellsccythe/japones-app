@@ -23,3 +23,7 @@ test('syncing without an AnkiWeb login says where to log in', () => {
   assert.match(m.text, /login no AnkiWeb dentro do Anki/);
   assert.equal(m.help, false);
 });
+
+test('a busy Anki is not reported as closed', () => {
+  assert.deepEqual(ankiMessage('anki:busy'), { text: 'O Anki não respondeu a tempo. Veja se há uma janela aberta nele.', help: false });
+});

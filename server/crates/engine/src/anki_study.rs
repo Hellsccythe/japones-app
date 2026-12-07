@@ -42,6 +42,17 @@ pub struct AnkiAnswer {
     /// False when Anki was already showing another card.
     pub counted: bool,
     pub next: Option<AnkiCardView>,
+    /// Why the next card could not be loaded, after a counted answer.
+    pub next_error: Option<String>,
+}
+
+/// A counted answer stays counted even if loading what comes next fails.
+pub fn after_answer(counted: bool, next: Result<Option<AnkiCardView>>) -> Result<AnkiAnswer> {
+    match next {
+        Ok(next) => Ok(AnkiAnswer { counted, next, next_error: None }),
+        Err(e) if counted => Ok(AnkiAnswer { counted, next: None, next_error: Some(crate::error_text(&e)) }),
+        Err(e) => Err(e),
+    }
 }
 
 pub fn view_of(analyzer: &Analyzer, card: CurrentCard) -> Result<AnkiCardView> {
@@ -179,5 +190,15 @@ mod tests {
         assert_eq!(json["kind"], "other");
         assert_eq!(json["card_id"], 7);
         assert_eq!(json["buttons"][1]["label"], "3d");
+    }
+
+    #[test]
+    fn a_counted_answer_survives_a_failed_next_card() {
+        let r = after_answer(true, Err(anyhow::Error::new(anki::Error::Busy))).unwrap();
+        assert!(r.counted && r.next.is_none());
+        assert_eq!(r.next_error.as_deref(), Some("anki:busy"));
+        assert!(after_answer(false, Err(anyhow::anyhow!("x"))).is_err());
+        let r = after_answer(true, Ok(None)).unwrap();
+        assert!(r.counted && r.next_error.is_none());
     }
 }

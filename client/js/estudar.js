@@ -251,7 +251,7 @@ export function init() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!studyDeck || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!studyDeck || $('#localStudy').classList.contains('hidden') || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if ($('#rateRow').classList.contains('hidden')) showAnswer();

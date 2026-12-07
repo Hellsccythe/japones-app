@@ -3,16 +3,16 @@
 
 import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid } from './api.js';
 import { ankiMessage } from './anki.js';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest } from './anki-view.js';
 import { openSection } from './config.js';
 import { tokensHtml } from './render.js';
 import { leaveStudy } from './estudar.js';
 
-let deck = null; // name of the deck being reviewed
+let session = null; // { deck, answered } of the review on screen
 let card = null;
 let shown = false; // is the answer on screen?
-let answered = 0;
 let pending = Promise.resolve();
+const opening = latest(); // a deck still loading must not open after the person moved on
 
 const errorToast = (err, prefix = '') => {
   const m = ankiMessage(err);
@@ -90,14 +90,18 @@ function showAnswer() {
 
 async function sendAnswer(ease) {
   if (!card || !shown) return;
-  const session = deck;
+  const mine = session;
   try {
     const result = await invoke('anki_review_answer', { cardId: card.card_id, ease });
-    if (result.counted) answered++;
+    if (result.counted) mine.answered++;
     else toast('O card mudou no Anki; essa resposta não foi contada.', true);
-    if (deck === session) showCard(result.next);
+    if (session !== mine) return;
+    if (!result.next_error) return showCard(result.next);
+    errorToast(result.next_error, 'Resposta contada, mas o próximo card não abriu. ');
+    leave(); // not awaited: it waits for this answer before syncing
   } catch (err) {
     errorToast(err, 'A última resposta pode não ter sido contada. ');
+    if (session !== mine) return;
     closeSession();
     renderDecks();
   }
@@ -117,21 +121,23 @@ const sync = oneAtATime(async () => {
 });
 
 async function start(name) {
+  const current = opening.take();
   try {
     const first = await invoke('anki_review_start', { deck: name });
-    deck = name;
-    answered = 0;
+    if (!current()) return;
+    session = { deck: name, answered: 0 };
     $('#ankiDeckName').textContent = name;
     $('#ankiDecks').classList.add('hidden');
     $('#ankiSession').classList.remove('hidden');
     showCard(first);
   } catch (err) {
-    errorToast(err);
+    if (current()) errorToast(err);
   }
 }
 
 function closeSession() {
-  deck = null;
+  opening.drop();
+  session = null;
   card = null;
   stopAudio();
   $('#ankiSession').classList.add('hidden');
@@ -140,11 +146,11 @@ function closeSession() {
 
 /** Leaves the review and, if something was answered, asks Anki to sync. */
 async function leave() {
-  if (!deck) return;
+  const mine = session;
   closeSession();
+  if (!mine) return;
   await pending;
-  if (answered) await sync();
-  answered = 0;
+  if (mine.answered) await sync();
   renderDecks();
 }
 
@@ -170,7 +176,7 @@ export function init() {
     showMode(b.dataset.v);
   });
   document.querySelector('.tab[data-tab=estudar]').addEventListener('click', () => {
-    if (mode() === 'anki' && !deck) renderDecks();
+    if (mode() === 'anki' && !session) renderDecks();
   });
 
   $('#ankiDeckList').addEventListener('click', (e) => {
@@ -199,7 +205,7 @@ export function init() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!deck || !$('#tab-estudar').classList.contains('active')) return;
+    if (!session || mode() !== 'anki' || !$('#tab-estudar').classList.contains('active')) return;
     if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') leave();
     else if (e.key === 'r' || e.key === 'R') $('#ankiPlay').click();

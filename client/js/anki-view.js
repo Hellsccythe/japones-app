@@ -24,12 +24,37 @@ export function easeForKey(key, buttons) {
   return buttons.find((b) => String(b.ease) === key)?.ease ?? null;
 }
 
+/** Drops what can move the frame to another page without any script. */
+function noNavigation(html) {
+  let out = html;
+  let before;
+  do {
+    before = out; // removing one tag can assemble another
+    out = out.replace(/<\/?(meta|base|link)\b[^>]*>?/gi, '').replace(/([\s/"'])(xlink:)?href\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)/gi, '$1');
+  } while (out !== before);
+  return out;
+}
+
+/** Hands out tickets: `take()` returns "am I still the newest?"; `drop()` cancels all. */
+export function latest() {
+  let newest = 0;
+  return {
+    take() {
+      const mine = ++newest;
+      return () => mine === newest;
+    },
+    drop() {
+      newest++;
+    },
+  };
+}
+
 /**
  * A card of another note type as a document for an `<iframe sandbox="">`: the
  * sandbox stops its scripts, and the policy stops it loading anything.
  */
 export function frameDoc(css, html) {
-  const body = html.replace(/\[sound:[^\]]*\]|\[anki:play:[^\]]*\]/g, '');
+  const body = noNavigation(html).replace(/\[sound:[^\]]*\]|\[anki:play:[^\]]*\]/g, '');
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <style>body{margin:12px;text-align:center;background:#fff;color:#000;overflow-wrap:anywhere}${css}</style>

@@ -739,7 +739,7 @@ impl Engine {
 
     pub async fn anki_review_answer(&self, card_id: i64, ease: u8) -> Result<AnkiAnswer> {
         let counted = matches!(self.anki_client().answer(card_id, ease).await?, anki::review::Answered::Counted);
-        Ok(AnkiAnswer { counted, next: self.anki_review_current().await? })
+        anki_study::after_answer(counted, self.anki_review_current().await)
     }
 
     pub async fn anki_media(&self, filename: &str) -> Result<Option<Vec<u8>>> {
@@ -907,6 +907,7 @@ pub fn error_text(e: &anyhow::Error) -> String {
     match e.downcast_ref::<anki::Error>() {
         Some(anki::Error::NotRunning) => "anki:not_running".into(),
         Some(anki::Error::NoAddon) => "anki:no_addon".into(),
+        Some(anki::Error::Busy) => "anki:busy".into(),
         Some(anki::Error::Incompatible(v)) => format!("anki:incompatible:{v}"),
         _ => e.to_string(),
     }

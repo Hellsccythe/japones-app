@@ -16,6 +16,8 @@ pub use connect::AnkiConnect;
 pub enum Error {
     #[error("O Anki não está aberto. Abra o Anki e tente de novo.")]
     NotRunning,
+    #[error("O Anki não respondeu a tempo. Veja se há uma janela aberta nele.")]
+    Busy,
     #[error("Falta o add-on AnkiConnect no Anki.")]
     NoAddon,
     #[error("A versão do AnkiConnect ({0}) é antiga; atualize o add-on.")]

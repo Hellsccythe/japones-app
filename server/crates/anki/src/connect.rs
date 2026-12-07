@@ -22,7 +22,7 @@ fn request_error(e: reqwest::Error) -> Error {
 pub struct AnkiConnect {
     http: reqwest::Client,
     url: String,
-    /// How long a call may take: Anki stops answering while a dialog is open.
+    /// How long a review call may take: Anki stops answering while a dialog is open.
     pub(crate) timeout: Duration,
 }
 
@@ -59,12 +59,19 @@ impl AnkiConnect {
         Ok(version)
     }
 
+    /// Waits as long as Anki takes: exports with audio and syncs can be long.
     pub(crate) async fn call(&self, action: &str, params: Value) -> Result<Value> {
+        self.call_within(action, params, None).await
+    }
+
+    /// For the review screen, where the person is waiting.
+    pub(crate) async fn quick(&self, action: &str, params: Value) -> Result<Value> {
         self.call_within(action, params, Some(self.timeout)).await
     }
 
-    /// `limit: None` waits as long as Anki takes (a sync can be long).
-    pub(crate) async fn call_within(&self, action: &str, params: Value, limit: Option<Duration>) -> Result<Value> {
+    async fn call_within(&self, action: &str, params: Value, limit: Option<Duration>) -> Result<Value> {
+        // Connected but silent is a busy Anki; failing to connect is a closed one.
+        let failed = |e: reqwest::Error| if e.is_timeout() && !e.is_connect() { Error::Busy } else { request_error(e) };
         let mut request = self.http.post(&self.url).json(&json!({"action": action, "version": 6, "params": params}));
         if let Some(limit) = limit {
             request = request.timeout(limit);
@@ -72,10 +79,10 @@ impl AnkiConnect {
         let resp: Value = request
             .send()
             .await
-            .map_err(request_error)?
+            .map_err(failed)?
             .json()
             .await
-            .map_err(request_error)?;
+            .map_err(failed)?;
         match resp["error"].as_str() {
             Some(e) => Err(Error::Connect(e.to_string())),
             None => Ok(resp["result"].clone()),
@@ -246,5 +253,25 @@ mod tests {
         let sentences: Vec<&str> = notes.iter().map(|n| n["fields"]["Sentence"].as_str().unwrap()).collect();
         assert_eq!(sentences, ["魚を食べる", "肉を食べる"]);
         assert!(notes.iter().all(|n| n["options"]["allowDuplicate"] == true));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_slow_export_is_not_cut_off() {
+        let (mut client, _) = crate::testing::fake(|r| {
+            let result = match r["action"].as_str().unwrap() {
+                "version" => json!(6),
+                "modelNames" => json!([MODEL_NAME]),
+                "findNotes" | "notesInfo" => json!([]),
+                "addNotes" => {
+                    std::thread::sleep(Duration::from_millis(600));
+                    json!([1])
+                }
+                _ => Value::Null,
+            };
+            json!({"result": result, "error": null})
+        })
+        .await;
+        client.timeout = Duration::from_millis(200);
+        assert_eq!(client.add_cards("D", &[card("a")], &[]).await.unwrap(), 1);
     }
 }
