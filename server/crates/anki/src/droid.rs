@@ -60,6 +60,8 @@ impl<B: Bridge> AnkiDroid<B> {
     async fn call(&self, command: &str, args: Value) -> Result<Value> {
         self.bridge.call(command, args).await.map_err(|e| match e.as_str() {
             "permission" => Error::DroidPermission,
+            // Installed but never opened: it has no collection yet.
+            _ if e.contains("storage is not configured") => Error::DroidMissing,
             _ => Error::Droid(e),
         })
     }
@@ -333,6 +335,13 @@ mod tests {
         *revoked.lock().unwrap() = true;
         assert!(matches!(d.answer(CARD, 3).await, Err(Error::DroidPermission)));
         assert!(calls(&log, "answer").is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_never_opened_ankidroid_asks_to_open_it() {
+        // What 2.25.3 answers before its first start.
+        let (d, _) = droid_with(|c, _| (c == "query").then(|| Err("AnkiDroid storage is not configured".into())));
+        assert!(matches!(d.review_decks().await, Err(Error::DroidMissing)));
     }
 
     #[tokio::test]
