@@ -3,6 +3,8 @@
 
 pub mod apkg;
 pub mod connect;
+#[cfg(test)]
+mod testing;
 
 use serde::{Deserialize, Serialize};
 

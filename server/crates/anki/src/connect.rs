@@ -1,5 +1,6 @@
 //! Client for the AnkiConnect add-on (https://ankiweb.net/shared/info/2055492159).
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use base64::Engine;
@@ -97,13 +98,31 @@ impl AnkiConnect {
         Ok(())
     }
 
-    /// Adds the cards to `deck`. Returns how many were added; duplicates
-    /// (same sentence already in the deck) are skipped by Anki.
+    /// Sentences already in `deck` (our note type only).
+    async fn sentences_in(&self, deck: &str) -> Result<HashSet<String>> {
+        // `\`, `"`, `*` and `_` are special inside an Anki search.
+        let deck = deck.replace('\\', r"\\").replace('"', "\\\"").replace('*', r"\*").replace('_', r"\_");
+        let query = format!("deck:\"{deck}\" note:\"{MODEL_NAME}\"");
+        let ids = self.call("findNotes", json!({"query": query})).await?;
+        let notes = self.call("notesInfo", json!({"notes": ids})).await?;
+        Ok(notes
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["fields"]["Sentence"]["value"].as_str().map(String::from))
+            .collect())
+    }
+
+    /// Adds the cards to `deck`. Returns how many were added; a sentence that
+    /// is already there is skipped. Anki's own duplicate check can't do this:
+    /// it compares the first field, the word.
     pub async fn add_cards(&self, deck: &str, cards: &[Card], tags: &[String]) -> Result<usize> {
         self.check().await?;
         self.ensure_setup(deck).await?;
+        let mut known = self.sentences_in(deck).await?;
         let notes: Vec<Value> = cards
             .iter()
+            .filter(|c| known.insert(c.sentence.clone()))
             .map(|c| {
                 // AnkiConnect appends the [sound:] tag to the Audio field, after the credit.
                 let [word, sentence, furigana, translation, note, audio] = c.fields("");
@@ -115,7 +134,7 @@ impl AnkiConnect {
                         "Translation": translation, "Note": note, "Audio": audio,
                     },
                     "tags": tags,
-                    "options": {"allowDuplicate": false, "duplicateScope": "deck"}
+                    "options": {"allowDuplicate": true}
                 });
                 if let Some(wav) = &c.audio {
                     n["audio"] = json!([{
@@ -128,7 +147,10 @@ impl AnkiConnect {
             })
             .collect();
 
-        // addNotes returns null for each note that failed (e.g. duplicate).
+        if notes.is_empty() {
+            return Ok(0);
+        }
+        // addNotes returns null for each note that failed.
         let ids = self.call("addNotes", json!({"notes": notes})).await;
         match ids {
             Ok(Value::Array(ids)) => Ok(ids.iter().filter(|id| !id.is_null()).count()),
@@ -185,5 +207,35 @@ mod tests {
     async fn check_incompatible() {
         let client = AnkiConnect::new(Some(serve("application/json", r#"{"result":5,"error":null}"#).await));
         assert!(matches!(client.check().await, Err(Error::Incompatible(5))));
+    }
+
+    fn card(sentence: &str) -> Card {
+        serde_json::from_value(json!({"word": "食べる", "sentence": sentence, "sentence_furigana": sentence})).unwrap()
+    }
+
+    #[tokio::test]
+    async fn same_word_adds_every_new_sentence_and_skips_repeated_ones() {
+        // Anki's own duplicate check looks at the first field (the word), so it
+        // must be off; we skip by sentence instead.
+        let (client, seen) = crate::testing::fake(|r| {
+            let result = match r["action"].as_str().unwrap() {
+                "version" => json!(6),
+                "modelNames" => json!([MODEL_NAME]),
+                "findNotes" => json!([1]),
+                "notesInfo" => json!([{"fields": {"Sentence": {"value": "パンを食べる"}}}]),
+                "addNotes" => json!([2, 3]),
+                _ => Value::Null,
+            };
+            json!({"result": result, "error": null})
+        })
+        .await;
+        let cards = [card("パンを食べる"), card("魚を食べる"), card("肉を食べる"), card("魚を食べる")];
+        assert_eq!(client.add_cards("Teste::日本", &cards, &[]).await.unwrap(), 2);
+        let seen = seen.lock().unwrap();
+        let add = seen.iter().find(|r| r["action"] == "addNotes").unwrap();
+        let notes = add["params"]["notes"].as_array().unwrap();
+        let sentences: Vec<&str> = notes.iter().map(|n| n["fields"]["Sentence"].as_str().unwrap()).collect();
+        assert_eq!(sentences, ["魚を食べる", "肉を食べる"]);
+        assert!(notes.iter().all(|n| n["options"]["allowDuplicate"] == true));
     }
 }
