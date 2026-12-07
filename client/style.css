@@ -358,6 +358,7 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .study-mode { margin-bottom: 14px; }
 .anki-decks td:last-child { width: 90px; }
 .anki-decks .deck-name { overflow-wrap: anywhere; }
+.anki-decks [data-permit] { display: block; margin-top: 12px; }
 #ankiFrame { width: 100%; height: 320px; border: none; border-radius: 8px; background: #fff; resize: vertical; }
 .study { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .study-top { display: flex; align-items: baseline; gap: 12px; }
