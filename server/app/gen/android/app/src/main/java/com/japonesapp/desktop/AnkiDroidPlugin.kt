@@ -59,7 +59,7 @@ class AnkiDroidPlugin(private val activity: Activity) : Plugin(activity) {
       } catch (e: SecurityException) {
         invoke.reject("permission")
       } catch (e: Exception) {
-        invoke.reject("AnkiDroid: ${e.message ?: e.javaClass.simpleName}")
+        invoke.reject(e.message ?: e.javaClass.simpleName)
       }
     }
   }
@@ -125,7 +125,7 @@ class AnkiDroidPlugin(private val activity: Activity) : Plugin(activity) {
         activity.startActivity(Intent("com.ichi2.anki.DO_SYNC").setPackage(ANKIDROID))
         invoke.resolve(JSObject())
       } catch (e: Exception) {
-        invoke.reject("AnkiDroid: ${e.message ?: e.javaClass.simpleName}")
+        invoke.reject(e.message ?: e.javaClass.simpleName)
       }
     }
   }

@@ -39,7 +39,7 @@ fn text<'a>(row: &'a Value, column: &str) -> &'a str {
 }
 
 fn number(row: &Value, column: &str) -> Result<i64> {
-    text(row, column).parse().map_err(|_| Error::Connect(format!("resposta do AnkiDroid sem {column}")))
+    text(row, column).parse().map_err(|_| Error::Droid(format!("resposta sem {column}")))
 }
 
 /// A card is a note plus a template position; this still fits JavaScript's integers.
@@ -60,7 +60,7 @@ impl<B: Bridge> AnkiDroid<B> {
     async fn call(&self, command: &str, args: Value) -> Result<Value> {
         self.bridge.call(command, args).await.map_err(|e| match e.as_str() {
             "permission" => Error::DroidPermission,
-            _ => Error::Connect(e),
+            _ => Error::Droid(e),
         })
     }
 
@@ -75,7 +75,7 @@ impl<B: Bridge> AnkiDroid<B> {
 
     async fn first(&self, path: &str) -> Result<Value> {
         let rows = self.query(path, None, &[]).await?;
-        rows.into_iter().next().ok_or_else(|| Error::Connect("o card sumiu do AnkiDroid".into()))
+        rows.into_iter().next().ok_or_else(|| Error::Droid("o card sumiu".into()))
     }
 
     /// The scheduled card of `deck`, if any is left.
@@ -115,7 +115,7 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
         let row = rows
             .iter()
             .find(|row| text(row, "deck_name") == deck)
-            .ok_or_else(|| Error::Connect(format!("não encontrei o deck {deck} no AnkiDroid")))?;
+            .ok_or_else(|| Error::Droid(format!("não encontrei o deck {deck}")))?;
         self.state.lock().await.deck = Some(number(row, "deck_id")?);
         Ok(())
     }
@@ -157,7 +157,7 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
         let took = state.shown.filter(|(shown, _)| *shown == id).map_or(0, |(_, since)| since.elapsed().as_millis() as u64);
         let done = self.call("answer", json!({"noteId": note_id, "ord": ord, "ease": ease, "tookMs": took})).await?;
         if done["updated"].as_u64().unwrap_or(0) == 0 {
-            return Err(Error::Connect("o AnkiDroid não gravou a resposta".into()));
+            return Err(Error::Droid("não gravou a resposta".into()));
         }
         state.shown = None;
         Ok(Answered::Counted)
@@ -307,7 +307,8 @@ mod tests {
     async fn an_answer_ankidroid_ignores_is_an_error() {
         let (d, _) = droid_with(|c, _| (c == "answer").then(|| Ok(json!({"updated": 0}))));
         d.start_review("Japonês").await.unwrap();
-        assert!(matches!(d.answer(CARD, 3).await, Err(Error::Connect(_))));
+        let err = d.answer(CARD, 3).await.unwrap_err();
+        assert_eq!(err.to_string(), "AnkiDroid: não gravou a resposta");
     }
 
     #[tokio::test]

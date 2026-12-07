@@ -33,6 +33,8 @@ pub enum Error {
     Unreachable(reqwest::Error),
     #[error("AnkiConnect: {0}")]
     Connect(String),
+    #[error("AnkiDroid: {0}")]
+    Droid(String),
     #[error("apkg: {0}")]
     Db(#[from] rusqlite::Error),
     #[error("apkg: {0}")]
