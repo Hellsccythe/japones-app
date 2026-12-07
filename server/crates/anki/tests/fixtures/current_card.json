@@ -1,0 +1,51 @@
+{
+ "result": {
+  "cardId": 1796663270433,
+  "fields": {
+   "Word": {
+    "value": "食べる",
+    "order": 0
+   },
+   "Sentence": {
+    "value": "いつご飯食べるの？お腹空いたよ。",
+    "order": 1
+   },
+   "Furigana": {
+    "value": "いつご 飯[はん] 食[た]べるの？お 腹[なか] 空[あ]いたよ。",
+    "order": 2
+   },
+   "Translation": {
+    "value": "When are we eating? I'm hungry!",
+    "order": 3
+   },
+   "Note": {
+    "value": "",
+    "order": 4
+   },
+   "Audio": {
+    "value": "<div class=\"credit\">VOICEVOX:ずんだもん</div>[sound:japones_app_b04fd3008e347437.wav]",
+    "order": 5
+   }
+  },
+  "fieldOrder": 0,
+  "question": "<style>.card { font-family: \"Noto Sans JP\", \"Yu Gothic\", \"Hiragino Sans\", sans-serif; text-align: center; font-size: 22px; }\n.jp { font-size: 32px; line-height: 2.2; }\n.word { color: #888; font-size: 16px; margin-top: 8px; }\n.tr { font-size: 20px; }\n.note { color: #666; font-size: 15px; margin-top: 8px; }\nruby rt { font-size: 0.5em; }\n.credit { font-size: 11px; color: #999; margin-top: 6px; }</style><div class=\"jp\">いつご飯食べるの？お腹空いたよ。</div>\n<div class=\"word\">食べる</div>",
+  "answer": "<style>.card { font-family: \"Noto Sans JP\", \"Yu Gothic\", \"Hiragino Sans\", sans-serif; text-align: center; font-size: 22px; }\n.jp { font-size: 32px; line-height: 2.2; }\n.word { color: #888; font-size: 16px; margin-top: 8px; }\n.tr { font-size: 20px; }\n.note { color: #666; font-size: 15px; margin-top: 8px; }\nruby rt { font-size: 0.5em; }\n.credit { font-size: 11px; color: #999; margin-top: 6px; }</style><div class=\"jp\">いつご<ruby><rb>飯</rb><rt>はん</rt></ruby><ruby><rb>食</rb><rt>た</rt></ruby>べるの？お<ruby><rb>腹</rb><rt>なか</rt></ruby><ruby><rb>空</rb><rt>あ</rt></ruby>いたよ。</div>\n<div class=\"word\">食べる</div>\n<hr id=\"answer\">\n<div class=\"tr\">When are we eating? I'm hungry!</div>\n\n<div class=\"credit\">VOICEVOX:ずんだもん</div>[anki:play:a:0]",
+  "modelName": "Japones App",
+  "deckName": "Teste::日本",
+  "css": ".card { font-family: \"Noto Sans JP\", \"Yu Gothic\", \"Hiragino Sans\", sans-serif; text-align: center; font-size: 22px; }\n.jp { font-size: 32px; line-height: 2.2; }\n.word { color: #888; font-size: 16px; margin-top: 8px; }\n.tr { font-size: 20px; }\n.note { color: #666; font-size: 15px; margin-top: 8px; }\nruby rt { font-size: 0.5em; }\n.credit { font-size: 11px; color: #999; margin-top: 6px; }",
+  "buttons": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "nextReviews": [
+   "<⁨1⁩m",
+   "<⁨6⁩m",
+   "<⁨10⁩m",
+   "⁨5⁩d"
+  ],
+  "template": "Leitura"
+ },
+ "error": null
+}
