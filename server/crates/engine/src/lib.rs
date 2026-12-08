@@ -19,6 +19,7 @@ use jp_core::{Analyzer, Segment, Token};
 use serde::{Deserialize, Serialize};
 
 pub use anki::review::DeckStats as AnkiDeck;
+use anki::review::Reviewer;
 pub use anki_study::{AnkiAnswer, AnkiButton, AnkiCardView, AnkiContent};
 pub use settings::{PosColors, Settings};
 pub use setup::{RecommendedSetup, SetupItem};
@@ -717,37 +718,38 @@ impl Engine {
         Ok(client.check().await?)
     }
 
-    // ---- study of Anki's decks, on a running Anki ----
+    // ---- study of Anki's decks (running Anki or AnkiDroid) ----
 
-    fn anki_client(&self) -> anki::AnkiConnect {
+    /// The PC's source of Anki cards.
+    pub fn anki_client(&self) -> anki::AnkiConnect {
         anki::AnkiConnect::new(Some(self.settings().anki_connect_url.clone()))
     }
 
-    pub async fn anki_decks(&self) -> Result<Vec<anki::review::DeckStats>> {
-        Ok(self.anki_client().review_decks().await?)
+    pub async fn anki_decks(&self, from: &impl Reviewer) -> Result<Vec<anki::review::DeckStats>> {
+        Ok(from.review_decks().await?)
     }
 
-    pub async fn anki_review_start(&self, deck: &str) -> Result<Option<AnkiCardView>> {
-        self.anki_client().start_review(deck).await?;
-        self.anki_review_current().await
+    pub async fn anki_review_start(&self, from: &impl Reviewer, deck: &str) -> Result<Option<AnkiCardView>> {
+        from.start_review(deck).await?;
+        self.anki_review_current(from).await
     }
 
-    pub async fn anki_review_current(&self) -> Result<Option<AnkiCardView>> {
-        let card = self.anki_client().current_card().await?;
+    pub async fn anki_review_current(&self, from: &impl Reviewer) -> Result<Option<AnkiCardView>> {
+        let card = from.current_card().await?;
         card.map(|c| anki_study::view_of(&self.analyzer, c)).transpose()
     }
 
-    pub async fn anki_review_answer(&self, card_id: i64, ease: u8) -> Result<AnkiAnswer> {
-        let counted = matches!(self.anki_client().answer(card_id, ease).await?, anki::review::Answered::Counted);
-        anki_study::after_answer(counted, self.anki_review_current().await)
+    pub async fn anki_review_answer(&self, from: &impl Reviewer, card_id: i64, ease: u8) -> Result<AnkiAnswer> {
+        let counted = matches!(from.answer(card_id, ease).await?, anki::review::Answered::Counted);
+        anki_study::after_answer(counted, self.anki_review_current(from).await)
     }
 
-    pub async fn anki_media(&self, filename: &str) -> Result<Option<Vec<u8>>> {
-        Ok(self.anki_client().media(filename).await?)
+    pub async fn anki_media(&self, from: &impl Reviewer, filename: &str) -> Result<Option<Vec<u8>>> {
+        Ok(from.media(filename).await?)
     }
 
-    pub async fn anki_sync(&self) -> Result<()> {
-        Ok(self.anki_client().sync().await?)
+    pub async fn anki_sync(&self, from: &impl Reviewer) -> Result<()> {
+        Ok(from.sync().await?)
     }
 
     // ---- study (decks inside the app) ----
@@ -908,6 +910,9 @@ pub fn error_text(e: &anyhow::Error) -> String {
         Some(anki::Error::NotRunning) => "anki:not_running".into(),
         Some(anki::Error::NoAddon) => "anki:no_addon".into(),
         Some(anki::Error::Busy) => "anki:busy".into(),
+        Some(anki::Error::DroidMissing) => "anki:droid_missing".into(),
+        Some(anki::Error::DroidPermission) => "anki:droid_permission".into(),
+        Some(anki::Error::SyncTooSoon) => "anki:sync_wait".into(),
         Some(anki::Error::Incompatible(v)) => format!("anki:incompatible:{v}"),
         _ => e.to_string(),
     }

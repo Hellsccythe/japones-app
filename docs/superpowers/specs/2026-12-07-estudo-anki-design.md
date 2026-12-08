@@ -84,14 +84,22 @@ que já inclui o progresso. A tela do modo Anki explica isso.
 Mesma tela, trocando o AnkiConnect por uma ponte em Kotlin com a
 [interface do AnkiDroid](https://github.com/ankidroid/Anki-Android/blob/main/api/src/main/java/com/ichi2/anki/FlashCardsContract.kt):
 
-- permissão `com.ichi2.anki.permission.READ_WRITE_DATABASE`, pedida na primeira vez;
+- permissão `com.ichi2.anki.permission.READ_WRITE_DATABASE`, pedida por um botão na primeira vez;
 - cards agendados e respostas por `ReviewInfo` (`note_id`, `ord`, `answer_ease`, `time_taken`);
-- envio de frases com áudio direto ao AnkiDroid (`AnkiMedia`), no lugar de salvar `.apkg`;
-- sincronização pelo pedido `com.ichi2.anki.DO_SYNC`, que a documentação chama de experimental e
-  que recusa repetir em menos de 5 minutos.
+- sincronização pelo pedido `com.ichi2.anki.DO_SYNC`.
 
-Antes do plano da fase 2, um teste rápido no emulador confirma a leitura da fila, a resposta, o
-áudio e o pedido de sincronização.
+**Confirmado no emulador (AnkiDroid 2.25.3, 2026-12-07)**: leitura de decks e cards, resposta
+gravada no histórico e o pedido de sincronização recebido. O que muda em relação ao PC:
+
+| Limite do AnkiDroid | O que o app faz |
+|---|---|
+| A interface não lê arquivos de áudio. | Gera o áudio da frase com a voz do próprio app (decidido pelo dono). Outros tipos de nota ficam sem áudio. |
+| Aceita duas respostas para o mesmo card. | Confere o card da vez antes de responder e envia uma resposta por vez. |
+| O pedido de sincronização não devolve resultado. | Diz que pediu a sincronização, sem afirmar que sincronizou. |
+| Recusa outro pedido em menos de 2 minutos. | Avisa para esperar. |
+
+**Fica para depois**: enviar frases direto ao AnkiDroid. Até lá, **Exportar .apkg** e importar no
+AnkiDroid, o que foi testado no emulador.
 
 ## Licenças
 

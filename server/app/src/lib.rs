@@ -1,3 +1,6 @@
+#[cfg(target_os = "android")]
+mod ankidroid;
+
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
@@ -172,35 +175,62 @@ async fn anki_test(engine: State<'_, Engine>) -> CmdResult<u32> {
     engine.anki_test().await.map_err(|e| engine::error_text(&e))
 }
 
-#[tauri::command]
-async fn anki_decks(engine: State<'_, Engine>) -> CmdResult<Vec<engine::AnkiDeck>> {
-    engine.anki_decks().await.map_err(|e| engine::error_text(&e))
+/// Runs `$body` with this platform's source of Anki cards: AnkiDroid on the
+/// phone, a running Anki on the PC.
+macro_rules! with_cards {
+    ($app:ident, $engine:ident, $from:ident => $body:expr) => {{
+        #[cfg(target_os = "android")]
+        let $from = $app.state::<ankidroid::Droid>().inner();
+        #[cfg(not(target_os = "android"))]
+        let $from = {
+            let _ = &$app;
+            &$engine.anki_client()
+        };
+        $body.map_err(|e| engine::error_text(&e))
+    }};
 }
 
 #[tauri::command]
-async fn anki_review_start(engine: State<'_, Engine>, deck: String) -> CmdResult<Option<engine::AnkiCardView>> {
-    engine.anki_review_start(&deck).await.map_err(|e| engine::error_text(&e))
+async fn anki_decks(app: tauri::AppHandle, engine: State<'_, Engine>) -> CmdResult<Vec<engine::AnkiDeck>> {
+    with_cards!(app, engine, from => engine.anki_decks(from).await)
 }
 
 #[tauri::command]
-async fn anki_review_current(engine: State<'_, Engine>) -> CmdResult<Option<engine::AnkiCardView>> {
-    engine.anki_review_current().await.map_err(|e| engine::error_text(&e))
+async fn anki_review_start(app: tauri::AppHandle, engine: State<'_, Engine>, deck: String) -> CmdResult<Option<engine::AnkiCardView>> {
+    with_cards!(app, engine, from => engine.anki_review_start(from, &deck).await)
 }
 
 #[tauri::command]
-async fn anki_review_answer(engine: State<'_, Engine>, card_id: i64, ease: u8) -> CmdResult<engine::AnkiAnswer> {
-    engine.anki_review_answer(card_id, ease).await.map_err(|e| engine::error_text(&e))
+async fn anki_review_current(app: tauri::AppHandle, engine: State<'_, Engine>) -> CmdResult<Option<engine::AnkiCardView>> {
+    with_cards!(app, engine, from => engine.anki_review_current(from).await)
 }
 
 #[tauri::command]
-async fn anki_media(engine: State<'_, Engine>, filename: String) -> CmdResult<Option<String>> {
-    let file = engine.anki_media(&filename).await.map_err(|e| engine::error_text(&e))?;
+async fn anki_review_answer(app: tauri::AppHandle, engine: State<'_, Engine>, card_id: i64, ease: u8) -> CmdResult<engine::AnkiAnswer> {
+    with_cards!(app, engine, from => engine.anki_review_answer(from, card_id, ease).await)
+}
+
+#[tauri::command]
+async fn anki_media(app: tauri::AppHandle, engine: State<'_, Engine>, filename: String) -> CmdResult<Option<String>> {
+    let file = with_cards!(app, engine, from => engine.anki_media(from, &filename).await)?;
     Ok(file.map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 #[tauri::command]
-async fn anki_sync(engine: State<'_, Engine>) -> CmdResult<()> {
-    engine.anki_sync().await.map_err(|e| engine::error_text(&e))
+async fn anki_sync(app: tauri::AppHandle, engine: State<'_, Engine>) -> CmdResult<()> {
+    with_cards!(app, engine, from => engine.anki_sync(from).await)
+}
+
+/// Android asks before we may touch AnkiDroid; the PC needs nothing.
+#[tauri::command]
+async fn anki_permission(app: tauri::AppHandle) -> CmdResult<bool> {
+    #[cfg(target_os = "android")]
+    return app.state::<ankidroid::Droid>().request_permission().await.map_err(|e| engine::error_text(&e.into()));
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(true)
+    }
 }
 
 #[tauri::command]
@@ -389,10 +419,13 @@ async fn export_deck_apkg(app: tauri::AppHandle, engine: State<'_, Engine>, deck
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(ankidroid::init());
+    builder
         .setup(|app| {
             let data_dir = std::env::var_os("JAPONES_APP_DATA")
                 .map(PathBuf::from)
@@ -422,6 +455,7 @@ pub fn run() {
             anki_review_answer,
             anki_media,
             anki_sync,
+            anki_permission,
             export_apkg,
             export_pdf,
             export_text_pdf,

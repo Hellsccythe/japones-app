@@ -1,0 +1,440 @@
+//! Reviewing AnkiDroid's decks. The Android plugin only relays calls to
+//! AnkiDroid's content provider; the rules live here.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+use tokio::sync::Mutex;
+
+use crate::review::{Answered, CurrentCard, DeckStats, Reviewer};
+use crate::{Error, Result};
+
+/// AnkiDroid refuses a sync request made sooner than this after the last sync.
+const SYNC_INTERVAL: Duration = Duration::from_secs(120);
+
+/// The way to the Android plugin.
+#[allow(async_fn_in_trait)] // only used with concrete types
+pub trait Bridge {
+    /// `Err` is the plugin's reject message ("permission" when access is denied).
+    async fn call(&self, command: &str, args: Value) -> std::result::Result<Value, String>;
+}
+
+/// The card on screen, when it was handed over and its review count then.
+#[derive(Clone, Copy)]
+struct Shown {
+    card: i64,
+    since: Instant,
+    reps: Option<i64>,
+}
+
+#[derive(Default)]
+struct State {
+    deck: Option<i64>,
+    shown: Option<Shown>,
+    last_sync: Option<Instant>,
+}
+
+pub struct AnkiDroid<B: Bridge> {
+    bridge: B,
+    state: Mutex<State>,
+    timeout: Duration,
+}
+
+/// Provider values all arrive as text.
+fn text<'a>(row: &'a Value, column: &str) -> &'a str {
+    row[column].as_str().unwrap_or_default()
+}
+
+fn number(row: &Value, column: &str) -> Result<i64> {
+    text(row, column).parse().map_err(|_| Error::Droid(format!("resposta sem {column}")))
+}
+
+fn failure(message: String) -> Error {
+    match message.as_str() {
+        "permission" => Error::DroidPermission,
+        // Installed but never opened: it has no collection yet.
+        m if m.contains("storage is not configured") => Error::DroidMissing,
+        _ => Error::Droid(message),
+    }
+}
+
+/// A card is a note plus a template position; this still fits JavaScript's integers.
+fn card_id(note: i64, ord: i64) -> i64 {
+    note * 1000 + ord
+}
+
+impl<B: Bridge> AnkiDroid<B> {
+    pub fn new(bridge: B) -> Self {
+        Self { bridge, state: Mutex::default(), timeout: Duration::from_secs(20) }
+    }
+
+    /// Shows Android's permission dialog if needed.
+    pub async fn request_permission(&self) -> Result<bool> {
+        // No time limit: it waits for the person to answer the dialog.
+        let reply = self.bridge.call("requestPermission", json!({})).await.map_err(failure)?;
+        Ok(reply["granted"] == true)
+    }
+
+    async fn call(&self, command: &str, args: Value) -> Result<Value> {
+        // A provider stuck behind AnkiDroid's own work must not freeze the screen.
+        match tokio::time::timeout(self.timeout, self.bridge.call(command, args)).await {
+            Ok(reply) => reply.map_err(failure),
+            Err(_) => Err(Error::Droid("não respondeu a tempo".into())),
+        }
+    }
+
+    /// How many times the card was reviewed; `None` where AnkiDroid doesn't say.
+    async fn reps(&self, note: i64, ord: i64) -> Result<Option<i64>> {
+        let args = json!({"path": format!("notes/{note}/cards/{ord}"), "selection": null, "args": [], "projection": ["reps"]});
+        match self.call("query", args).await {
+            Ok(reply) => Ok(reply["rows"][0]["reps"].as_str().and_then(|n| n.parse().ok())),
+            Err(Error::Droid(_)) => Ok(None), // an older version without the column
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn query(&self, path: &str, selection: Option<&str>, args: &[String]) -> Result<Vec<Value>> {
+        let mut reply = self.call("query", json!({"path": path, "selection": selection, "args": args})).await?;
+        match reply["rows"].take() {
+            Value::Array(rows) => Ok(rows),
+            // A null cursor: there is no AnkiDroid to answer.
+            _ => Err(Error::DroidMissing),
+        }
+    }
+
+    async fn first(&self, path: &str) -> Result<Value> {
+        let rows = self.query(path, None, &[]).await?;
+        rows.into_iter().next().ok_or_else(|| Error::Droid("o card sumiu".into()))
+    }
+
+    /// The scheduled card of `deck`, if any is left.
+    async fn turn(&self, deck: Option<i64>) -> Result<Option<Value>> {
+        let Some(deck) = deck else { return Ok(None) };
+        let rows = self.query("schedule", Some("limit=?, deckID=?"), &["1".into(), deck.to_string()]).await?;
+        Ok(rows.into_iter().next())
+    }
+}
+
+impl<B: Bridge> Reviewer for AnkiDroid<B> {
+    async fn review_decks(&self) -> Result<Vec<DeckStats>> {
+        let status = self.call("status", json!({})).await?;
+        if status["installed"] != true {
+            return Err(Error::DroidMissing);
+        }
+        if status["granted"] != true {
+            return Err(Error::DroidPermission);
+        }
+        let mut decks: Vec<DeckStats> = self
+            .query("decks", None, &[])
+            .await?
+            .iter()
+            .map(|row| {
+                // "[learning, review, new]"
+                let counts: Vec<u32> = serde_json::from_str(text(row, "deck_count")).unwrap_or_default();
+                let n = |i: usize| counts.get(i).copied().unwrap_or(0);
+                DeckStats { name: text(row, "deck_name").into(), new: n(2), learn: n(0), review: n(1), total: 0 }
+            })
+            .collect();
+        decks.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(decks)
+    }
+
+    async fn start_review(&self, deck: &str) -> Result<()> {
+        let rows = self.query("decks", None, &[]).await?;
+        let row = rows
+            .iter()
+            .find(|row| text(row, "deck_name") == deck)
+            .ok_or_else(|| Error::Droid(format!("não encontrei o deck {deck}")))?;
+        self.state.lock().await.deck = Some(number(row, "deck_id")?);
+        Ok(())
+    }
+
+    async fn current_card(&self) -> Result<Option<CurrentCard>> {
+        let mut state = self.state.lock().await;
+        let Some(turn) = self.turn(state.deck).await? else { return Ok(None) };
+        let (note_id, ord) = (number(&turn, "note_id")?, number(&turn, "ord")?);
+        let note = self.first(&format!("notes/{note_id}")).await?;
+        let model = self.first(&format!("models/{}", number(&note, "mid")?)).await?;
+        let faces = self.first(&format!("notes/{note_id}/cards/{ord}")).await?;
+        let fields: HashMap<String, String> = text(&model, "field_names")
+            .split('\u{1f}')
+            .zip(text(&note, "flds").split('\u{1f}'))
+            .map(|(name, value)| (name.into(), value.into()))
+            .collect();
+        let card = CurrentCard {
+            card_id: card_id(note_id, ord),
+            model_name: text(&model, "name").into(),
+            fields,
+            buttons: (1..=number(&turn, "button_count")? as u8).collect(),
+            next_reviews: serde_json::from_str(text(&turn, "next_review_times")).unwrap_or_default(),
+            question: text(&faces, "question").into(),
+            answer: text(&faces, "answer").into(),
+            css: text(&model, "css").into(),
+        };
+        let reps = self.reps(note_id, ord).await?;
+        state.shown = Some(Shown { card: card.card_id, since: Instant::now(), reps });
+        Ok(Some(card))
+    }
+
+    async fn answer(&self, id: i64, ease: u8) -> Result<Answered> {
+        // Held until the answer is sent: AnkiDroid would record it twice.
+        let mut state = self.state.lock().await;
+        let Some(turn) = self.turn(state.deck).await? else { return Ok(Answered::CardChanged) };
+        let (note_id, ord) = (number(&turn, "note_id")?, number(&turn, "ord")?);
+        if card_id(note_id, ord) != id {
+            return Ok(Answered::CardChanged);
+        }
+        let shown = state.shown.filter(|s| s.card == id);
+        // The same card can be next again after being answered in AnkiDroid.
+        if let Some(before) = shown.and_then(|s| s.reps) {
+            if self.reps(note_id, ord).await?.is_some_and(|now| now != before) {
+                return Ok(Answered::CardChanged);
+            }
+        }
+        let took = shown.map_or(0, |s| s.since.elapsed().as_millis() as u64);
+        let done = self.call("answer", json!({"noteId": note_id, "ord": ord, "ease": ease, "tookMs": took})).await?;
+        if done["updated"].as_u64().unwrap_or(0) == 0 {
+            return Err(Error::Droid("não gravou a resposta".into()));
+        }
+        state.shown = None;
+        Ok(Answered::Counted)
+    }
+
+    /// AnkiDroid's provider only adds media, so the screen speaks the sentence.
+    async fn media(&self, _filename: &str) -> Result<Option<Vec<u8>>> {
+        Ok(None)
+    }
+
+    /// Only asks: AnkiDroid reports no result.
+    async fn sync(&self) -> Result<()> {
+        let mut state = self.state.lock().await;
+        if state.last_sync.is_some_and(|at| at.elapsed() < SYNC_INTERVAL) {
+            return Err(Error::SyncTooSoon);
+        }
+        self.call("sync", json!({})).await?;
+        state.last_sync = Some(Instant::now());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::{json, Value};
+
+    use super::*;
+    use crate::review::{Answered, Reviewer};
+    use crate::Error;
+
+    const NOTE: i64 = 1796684560700;
+    const CARD: i64 = NOTE * 1000;
+
+    type Log = Arc<Mutex<Vec<(String, Value)>>>;
+    type Reply = std::result::Result<Value, String>;
+
+    struct Fake {
+        log: Log,
+        /// A command AnkiDroid never answers.
+        hang: Option<&'static str>,
+        reply: Box<dyn Fn(&str, &Value) -> Option<Reply> + Send + Sync>,
+    }
+
+    impl Bridge for Fake {
+        async fn call(&self, command: &str, args: Value) -> Reply {
+            self.log.lock().unwrap().push((command.into(), args.clone()));
+            if self.hang == Some(command) {
+                std::future::pending::<()>().await;
+            }
+            (self.reply)(command, &args).unwrap_or_else(|| Ok(usual(command, &args)))
+        }
+    }
+
+    /// What AnkiDroid 2.25.3 answered in the emulator.
+    fn usual(command: &str, args: &Value) -> Value {
+        let path = args["path"].as_str().unwrap_or_default();
+        if args["projection"].is_array() {
+            return json!({"rows": [{"reps": "1"}]});
+        }
+        match (command, path) {
+            ("status", _) => json!({"installed": true, "granted": true}),
+            ("requestPermission", _) => json!({"granted": true}),
+            ("query", "decks") => json!({"rows": [
+                {"deck_name": "Japonês::Amostra", "deck_id": "1796684614005", "deck_count": "[1,0,1]"},
+                {"deck_name": "Japonês", "deck_id": "1796684614004", "deck_count": "[1,0,1]"},
+            ]}),
+            ("query", "schedule") => json!({"rows": [{
+                "note_id": NOTE.to_string(), "ord": "0", "button_count": "4",
+                "next_review_times": "[\"\u{2068}1\u{2069}m\",\"\u{2068}6\u{2069}m\",\"\u{2068}10\u{2069}m\",\"\u{2068}4\u{2069}d\"]",
+            }]}),
+            ("query", p) if p.ends_with("/cards/0") => json!({"rows": [{"question": "<div>q</div>", "answer": "<div>a</div>"}]}),
+            ("query", p) if p.starts_with("notes/") => json!({"rows": [{
+                "mid": "1730000000001",
+                "flds": "食べる\u{1f}何を食べたい？\u{1f}\u{1f}Tradução.\u{1f}Nota.\u{1f}[sound:a.wav]",
+            }]}),
+            ("query", p) if p.starts_with("models/") => json!({"rows": [{
+                "name": "Japones App", "css": ".card{}",
+                "field_names": "Word\u{1f}Sentence\u{1f}Furigana\u{1f}Translation\u{1f}Note\u{1f}Audio",
+            }]}),
+            ("answer", _) => json!({"updated": 1}),
+            ("sync", _) => json!({}),
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    fn droid_with(reply: impl Fn(&str, &Value) -> Option<Reply> + Send + Sync + 'static) -> (AnkiDroid<Fake>, Log) {
+        let log = Log::default();
+        (AnkiDroid::new(Fake { log: log.clone(), hang: None, reply: Box::new(reply) }), log)
+    }
+
+    fn droid() -> (AnkiDroid<Fake>, Log) {
+        droid_with(|_, _| None)
+    }
+
+    fn calls(log: &Log, command: &str) -> Vec<Value> {
+        log.lock().unwrap().iter().filter(|(c, _)| c == command).map(|(_, a)| a.clone()).collect()
+    }
+
+    #[tokio::test]
+    async fn decks_read_ankidroid_counts() {
+        let (d, _) = droid();
+        let decks = d.review_decks().await.unwrap();
+        let names: Vec<&str> = decks.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(names, ["Japonês", "Japonês::Amostra"]);
+        let d = &decks[1];
+        assert_eq!((d.new, d.learn, d.review, d.total), (1, 1, 0, 0));
+    }
+
+    #[tokio::test]
+    async fn current_card_joins_note_model_and_faces() {
+        let (d, log) = droid();
+        d.start_review("Japonês::Amostra").await.unwrap();
+        let card = d.current_card().await.unwrap().unwrap();
+        assert_eq!(card.card_id, CARD);
+        assert_eq!(card.model_name, "Japones App");
+        assert_eq!(card.fields["Sentence"], "何を食べたい？");
+        assert_eq!(card.fields["Audio"], "[sound:a.wav]");
+        assert_eq!(card.buttons, vec![1, 2, 3, 4]);
+        assert_eq!(card.next_reviews.len(), 4);
+        assert_eq!((card.question.as_str(), card.answer.as_str(), card.css.as_str()), ("<div>q</div>", "<div>a</div>", ".card{}"));
+        let schedule = calls(&log, "query").into_iter().find(|a| a["path"] == "schedule").unwrap();
+        assert_eq!(schedule["selection"], "limit=?, deckID=?");
+        assert_eq!(schedule["args"], json!(["1", "1796684614005"]));
+    }
+
+    #[tokio::test]
+    async fn a_finished_deck_has_no_card() {
+        let (d, _) = droid_with(|_, a| (a["path"] == "schedule").then(|| Ok(json!({"rows": []}))));
+        d.start_review("Japonês").await.unwrap();
+        assert!(d.current_card().await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn answer_records_the_card_on_turn() {
+        let (d, log) = droid();
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+        let sent = calls(&log, "answer");
+        assert_eq!((sent[0]["noteId"].as_i64(), sent[0]["ord"].as_i64(), sent[0]["ease"].as_i64()), (Some(NOTE), Some(0), Some(3)));
+        assert!(sent[0]["tookMs"].as_u64().is_some());
+    }
+
+    #[tokio::test]
+    async fn answer_skips_a_card_that_left_the_turn() {
+        let (d, log) = droid();
+        d.start_review("Japonês").await.unwrap();
+        assert!(matches!(d.answer(CARD + 1, 3).await.unwrap(), Answered::CardChanged));
+        assert!(calls(&log, "answer").is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_answer_ankidroid_ignores_is_an_error() {
+        let (d, _) = droid_with(|c, _| (c == "answer").then(|| Ok(json!({"updated": 0}))));
+        d.start_review("Japonês").await.unwrap();
+        let err = d.answer(CARD, 3).await.unwrap_err();
+        assert_eq!(err.to_string(), "AnkiDroid: não gravou a resposta");
+    }
+
+    #[tokio::test]
+    async fn missing_app_and_revoked_permission_are_named() {
+        let (d, _) = droid_with(|c, _| (c == "status").then(|| Ok(json!({"installed": false, "granted": false}))));
+        assert!(matches!(d.review_decks().await, Err(Error::DroidMissing)));
+        let (d, _) = droid_with(|c, _| (c == "status").then(|| Ok(json!({"installed": true, "granted": false}))));
+        assert!(matches!(d.review_decks().await, Err(Error::DroidPermission)));
+
+        // Uninstalled in the middle of a session: the cursor comes back null.
+        let gone = Arc::new(Mutex::new(false));
+        let flag = gone.clone();
+        let (d, _) = droid_with(move |c, _| (c == "query" && *flag.lock().unwrap()).then(|| Ok(json!({"rows": null}))));
+        d.start_review("Japonês").await.unwrap();
+        *gone.lock().unwrap() = true;
+        assert!(matches!(d.current_card().await, Err(Error::DroidMissing)));
+
+        let revoked = Arc::new(Mutex::new(false));
+        let flag = revoked.clone();
+        let (d, log) = droid_with(move |c, _| (c == "query" && *flag.lock().unwrap()).then(|| Err("permission".into())));
+        d.start_review("Japonês").await.unwrap();
+        *revoked.lock().unwrap() = true;
+        assert!(matches!(d.answer(CARD, 3).await, Err(Error::DroidPermission)));
+        assert!(calls(&log, "answer").is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_never_opened_ankidroid_asks_to_open_it() {
+        // What 2.25.3 answers before its first start.
+        let (d, _) = droid_with(|c, _| (c == "query").then(|| Err("AnkiDroid storage is not configured".into())));
+        assert!(matches!(d.review_decks().await, Err(Error::DroidMissing)));
+    }
+
+    #[tokio::test]
+    async fn a_second_sync_within_two_minutes_waits() {
+        let (d, log) = droid();
+        assert!(d.sync().await.is_ok());
+        assert!(matches!(d.sync().await, Err(Error::SyncTooSoon)));
+        assert_eq!(calls(&log, "sync").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn media_cannot_be_read_and_permission_can_be_asked() {
+        let (d, _) = droid();
+        assert!(d.media("a.wav").await.unwrap().is_none());
+        assert!(d.request_permission().await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_card_answered_elsewhere_that_comes_back_is_not_counted() {
+        // "Again" in AnkiDroid with nothing else due: the same card is next, reviewed once more.
+        let reps = Arc::new(Mutex::new(1));
+        let now = reps.clone();
+        let (d, log) = droid_with(move |_, a| {
+            a["projection"].is_array().then(|| Ok(json!({"rows": [{"reps": now.lock().unwrap().to_string()}]})))
+        });
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        *reps.lock().unwrap() = 2;
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::CardChanged));
+        assert!(calls(&log, "answer").is_empty());
+        // Once shown again, it can be answered.
+        d.current_card().await.unwrap();
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+    }
+
+    #[tokio::test]
+    async fn an_older_ankidroid_without_the_review_count_still_answers() {
+        let (d, _) = droid_with(|_, a| a["projection"].is_array().then(|| Err("Queue \"reps\" is unknown".into())));
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+    }
+
+    #[tokio::test]
+    async fn a_silent_ankidroid_does_not_hang_the_screen() {
+        let (mut d, _) = droid();
+        d.bridge.hang = Some("query");
+        d.timeout = std::time::Duration::from_millis(20);
+        let reply = tokio::time::timeout(std::time::Duration::from_secs(2), d.review_decks()).await.expect("hung");
+        assert_eq!(reply.unwrap_err().to_string(), "AnkiDroid: não respondeu a tempo");
+    }
+}

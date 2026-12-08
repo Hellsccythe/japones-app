@@ -1,9 +1,9 @@
-// "No Anki" mode of the Estudar tab: the decks of a running Anki, reviewed here
-// and recorded there (AnkiConnect). Anki does the syncing with AnkiWeb.
+// "No Anki" mode of the Estudar tab: the decks of a running Anki (PC) or of
+// AnkiDroid (phone), reviewed here and recorded there. They sync with AnkiWeb.
 
 import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid } from './api.js';
 import { ankiMessage } from './anki.js';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts } from './anki-view.js';
 import { openSection } from './config.js';
 import { tokensHtml } from './render.js';
 import { leaveStudy } from './estudar.js';
@@ -13,6 +13,7 @@ let card = null;
 let shown = false; // is the answer on screen?
 let pending = Promise.resolve();
 const opening = latest(); // a deck still loading must not open after the person moved on
+const say = texts(isAndroid);
 
 const errorToast = (err, prefix = '') => {
   const m = ankiMessage(err);
@@ -27,9 +28,11 @@ async function renderDecks() {
   try {
     decks = await invoke('anki_decks');
   } catch (err) {
-    $('#ankiDeckList').innerHTML = row(
-      `${escapeHtml(ankiMessage(err).text)} <button type="button" class="link" data-retry>Tentar de novo</button>`,
-    );
+    const next =
+      String(err) === 'anki:droid_permission'
+        ? '<button type="button" data-permit>Permitir acesso ao AnkiDroid</button>'
+        : '<button type="button" class="link" data-retry>Tentar de novo</button>';
+    $('#ankiDeckList').innerHTML = row(`${escapeHtml(ankiMessage(err).text)} ${next}`);
     return;
   }
   $('#ankiDeckList').innerHTML =
@@ -111,14 +114,24 @@ async function sendAnswer(ease) {
 const rate = oneAtATime((ease) => (pending = sendAnswer(ease)));
 
 const sync = oneAtATime(async () => {
-  toast('Sincronizando… Se o Anki pedir uma sincronização completa, responda na janela dele.');
+  toast(say.syncing);
   try {
     await invoke('anki_sync');
-    toast('Sincronizado com o AnkiWeb.');
+    toast(say.synced);
   } catch (err) {
-    errorToast(err, 'Não sincronizou (as revisões já estão salvas no Anki). ');
+    errorToast(err, say.syncFailed);
   }
 });
+
+async function permit() {
+  try {
+    if (!(await invoke('anki_permission')))
+      toast('Sem a permissão o app não vê os decks. Dá para liberar nas configurações do Android, em Apps › Japonês App › Permissões.', true);
+  } catch (err) {
+    errorToast(err);
+  }
+  renderDecks();
+}
 
 async function start(name) {
   const current = opening.take();
@@ -183,6 +196,7 @@ export function init() {
     const name = e.target.closest('[data-deck]');
     if (name) start(name.dataset.deck);
     else if (e.target.closest('[data-retry]')) renderDecks();
+    else if (e.target.closest('[data-permit]')) permit();
   });
   $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
   $('#ankiLeave').addEventListener('click', leave);
@@ -226,5 +240,6 @@ export function init() {
   try {
     stored = localStorage.getItem('studyMode');
   } catch {}
-  showMode(initialMode(stored, isAndroid));
+  $('#ankiHint').textContent = say.hint;
+  showMode(initialMode(stored));
 }
