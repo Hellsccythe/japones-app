@@ -30,9 +30,13 @@ export function toast(msg, isError = false, actions = []) {
 }
 
 /** Runs `fn` with the button disabled; shows errors as a toast. */
-export async function busy(btn, fn) {
+/** Runs `fn` with the button spinning; `label` says what is going on meanwhile. */
+export async function busy(btn, fn, label) {
   btn.disabled = true;
   btn.classList.add('busy');
+  const text = label && btn.querySelector('span:not([data-icon])');
+  const before = text?.textContent;
+  if (text) text.textContent = label;
   try {
     return await fn();
   } catch (e) {
@@ -40,6 +44,7 @@ export async function busy(btn, fn) {
   } finally {
     btn.disabled = false;
     btn.classList.remove('busy');
+    if (text) text.textContent = before;
   }
 }
 

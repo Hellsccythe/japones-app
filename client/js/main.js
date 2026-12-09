@@ -10,6 +10,9 @@ import * as texto from './texto.js';
 import * as config from './config.js';
 import * as setup from './setup.js';
 import * as insets from './insets.js';
+import * as home from './home.js';
+import * as update from './update.js';
+import { askStyle } from './style-picker.js';
 
 document.documentElement.classList.toggle('android', isAndroid);
 insets.init();
@@ -32,7 +35,7 @@ document.addEventListener('click', (e) => {
   window.__TAURI__.opener.openUrl(a.href).catch((err) => toast(String(err), true));
 });
 
-for (const m of [frases, estudar, estudarAnki, texto, config, setup]) m.init();
+for (const m of [frases, estudar, estudarAnki, texto, config, setup, home, update]) m.init();
 
 $('#statusDot').addEventListener('click', (e) => config.openSection(e.currentTarget.dataset.section || 'sobre'));
 
@@ -41,7 +44,21 @@ config
   .catch((e) => toast(String(e), true))
   .then(() => {
     estudar.renderDecks();
-    if (!config.getLoaded().setup_done) setup.openSetup();
+    home.renderHome();
+    const firstSteps = () => {
+      if (!config.getLoaded().setup_done) setup.openSetup();
+    };
+    const loaded = config.getLoaded();
+    if (loaded.ui_style) return firstSteps();
+    askStyle(
+      (ui_style) => config.applyAppearance({ ...loaded, ui_style }),
+      (ui_style) =>
+        config
+          .saveSettingsNow({ ui_style })
+          .then(() => config.applyAppearance(config.getLoaded()))
+          .catch((e) => toast(String(e), true))
+          .finally(firstSteps),
+    );
   });
 refreshStatus();
-$('#word').focus();
+if (!isAndroid) $('#word').focus(); // on the phone it would raise the keyboard over the screen

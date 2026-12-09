@@ -1,5 +1,6 @@
 #[cfg(target_os = "android")]
 mod ankidroid;
+mod update;
 
 use std::path::{Path, PathBuf};
 
@@ -419,12 +420,19 @@ async fn export_deck_apkg(app: tauri::AppHandle, engine: State<'_, Engine>, deck
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init());
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(ankidroid::init());
+    let builder = builder.plugin(ankidroid::init()).plugin(update::installer());
+    #[cfg(not(target_os = "android"))]
+    let builder = if update::configured(context.config()) {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        builder
+    };
     builder
         .setup(|app| {
             let data_dir = std::env::var_os("JAPONES_APP_DATA")
@@ -456,6 +464,8 @@ pub fn run() {
             anki_media,
             anki_sync,
             anki_permission,
+            update::update_check,
+            update::update_install,
             export_apkg,
             export_pdf,
             export_text_pdf,
@@ -483,6 +493,6 @@ pub fn run() {
             import_apkg,
             export_deck_apkg,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

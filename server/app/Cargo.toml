@@ -36,3 +36,7 @@ jp-core.workspace = true
 tts.workspace = true
 srs.workspace = true
 anyhow.workspace = true
+
+# The PC's signed self-update; the phone has its own (src/update.rs).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+tauri-plugin-updater = "2"

@@ -13,7 +13,9 @@ export function applyTheme(setting) {
   current = setting;
   media ??= window.matchMedia('(prefers-color-scheme: dark)');
   media.onchange = () => current === 'system' && applyTheme('system');
-  document.documentElement.dataset.theme = resolveTheme(setting, media.matches);
+  const theme = resolveTheme(setting, media.matches);
+  document.documentElement.dataset.theme = theme;
+  window.AndroidInsets?.setLight?.(theme === 'light'); // Android's status bar icons
 }
 
 /** The theme actually shown ("light" or "dark"). */

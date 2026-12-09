@@ -9,6 +9,11 @@
 #   ANDROID_KEYSTORE_BASE64   the .jks keystore, base64-encoded
 #   ANDROID_KEYSTORE_PASSWORD store and key password
 #   ANDROID_KEY_ALIAS         key alias
+#
+# The PC's self-update needs its own key (`npm run tauri -- signer generate`);
+# the public half goes in server/app/tauri.conf.json (plugins.updater.pubkey):
+#   TAURI_SIGNING_PRIVATE_KEY            contents of the private key file
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD   its password
 name: Release
 
 on:
@@ -63,14 +68,30 @@ jobs:
           key: windows
       - name: Build installer
         working-directory: server/app
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
+          args=()
+          if jq -e .plugins.updater tauri.conf.json > /dev/null; then
+            if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+              args=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+            elif [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::Falta o secret TAURI_SIGNING_PRIVATE_KEY: a release sairia sem atualização"; exit 1
+            fi
+          fi
           npm ci
-          npm run tauri -- build
+          npm run tauri -- build "${args[@]}"
       - name: Rename
         shell: bash
         run: |
           mkdir dist
-          cp target/release/bundle/nsis/*-setup.exe "dist/Japones-App_${{ needs.version.outputs.version }}_windows-x64-setup.exe"
+          name="Japones-App_${{ needs.version.outputs.version }}_windows-x64-setup.exe"
+          cp target/release/bundle/nsis/*-setup.exe "dist/$name"
+          if ls target/release/bundle/nsis/*-setup.exe.sig > /dev/null 2>&1; then
+            cp target/release/bundle/nsis/*-setup.exe.sig "dist/$name.sig"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -168,5 +189,10 @@ jobs:
           EOF
           if ls dist/*.apk > /dev/null 2>&1; then
             echo '**Android:** baixe o `.apk` no celular e permita instalar de fontes desconhecidas. Funciona em aparelhos ARM 64 bits (Android 7 ou mais novo).' >> notes.md
+          fi
+          # What installed PCs read to find and verify the new version.
+          sig=$(ls dist/*-setup.exe.sig 2> /dev/null || true)
+          if [ -n "$sig" ]; then
+            jq -n --arg version "$VERSION" --rawfile notes notes.md --rawfile signature "$sig"               --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$(basename "${sig%.sig}")"               '{version: $version, notes: $notes, platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > dist/latest.json
           fi
           gh release create "$GITHUB_REF_NAME" dist/* --title "Japonês App $VERSION" --notes-file notes.md

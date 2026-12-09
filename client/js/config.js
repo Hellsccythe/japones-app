@@ -3,6 +3,9 @@
 import { $, invoke, listen, dialog, toast, busy, escapeHtml, gb } from './api.js';
 import { refreshStatus } from './status.js';
 import { applyTheme } from './theme.js';
+import { styleOf, themeFor } from './style-rules.js';
+import { pickerHtml } from './style-picker.js';
+import { renderHome } from './home.js';
 import { applyColors } from './colors.js';
 import { legendHtml } from './render.js';
 import { openPalette } from './palette.js';
@@ -13,9 +16,15 @@ const form = () => $('#settings');
 let loaded = {};
 export const getLoaded = () => loaded;
 
-/** Theme, word-class colors and Japanese text size from the settings. */
+/** Style, theme, word-class colors and Japanese text size from the settings. */
 export function applyAppearance(s) {
-  applyTheme(s.theme);
+  const style = styleOf(s.ui_style);
+  const changed = document.documentElement.dataset.style !== style;
+  document.documentElement.dataset.style = style;
+  applyTheme(themeFor(style, s.theme));
+  $('#themeField').classList.toggle('hidden', style !== 'classico');
+  $('#stylePick').innerHTML = pickerHtml(style);
+  if (changed) renderHome();
   applyColors(s.pos_colors, s.pos_colors_on);
   document.documentElement.dataset.jpSize = s.jp_font_size || 'medium';
 }
@@ -89,6 +98,7 @@ function collect() {
   return {
     ...loaded,
     theme: f.theme.value,
+    ui_style: f.ui_style.value,
     pos_colors_on: f.pos_colors_on.checked,
     jp_font_size: f.jp_font_size.value,
     examples_count: Number(f.examples_count.value) || 5,
@@ -256,6 +266,12 @@ export function init() {
     }),
   );
   $('#llmProvider').addEventListener('change', showProvider);
+  $('#stylePick').addEventListener('click', (e) => {
+    const option = e.target.closest('[data-style-id]');
+    if (!option) return;
+    form().elements.ui_style.value = option.dataset.styleId;
+    autosave();
+  });
   form().addEventListener('change', autosave);
   form().addEventListener('submit', (e) => e.preventDefault());
 

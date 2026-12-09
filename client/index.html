@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Japonês App</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="themes.css">
 </head>
 <body>
   <nav class="sidebar" aria-label="Abas">
@@ -18,6 +19,11 @@
   </nav>
 
   <main>
+    <div id="updateBar" class="update-bar hidden" role="status">
+      <span id="updateText"></span>
+      <button type="button" id="updateNow"><span>Atualizar</span></button>
+      <button type="button" id="updateLater" class="btn-icon" title="Depois" aria-label="Depois" data-icon="x"></button>
+    </div>
     <!-- Frases -->
     <section id="tab-frases" class="panel active">
       <div class="frases">
@@ -31,13 +37,24 @@
         </form>
 
         <div id="wordInfo" class="word-info hidden"></div>
+        <div id="home" class="home"></div>
         <div id="examples" class="examples"></div>
       </div>
 
       <div id="selBar" class="sel-bar hidden" role="region" aria-label="Frases selecionadas">
+        <button type="button" id="clearSel" class="btn-icon" title="Fechar e limpar a seleção" aria-label="Fechar e limpar a seleção" data-icon="x"></button>
         <span class="sel-count"><strong id="selCount">0</strong> <span id="selLabel">selecionadas</span></span>
-        <input id="deckName" list="deckNames" placeholder="Deck (ex.: Japonês::Verbos)" aria-label="Deck de destino">
-        <datalist id="deckNames"></datalist>
+        <div class="menu-wrap deck-pick">
+          <button type="button" id="deckBtn" class="ghost" aria-haspopup="listbox" aria-expanded="false" aria-label="Deck de destino"><span data-icon="archive"></span><span id="deckLabel"></span><span data-icon="chevron-down"></span></button>
+          <div id="deckMenu" class="menu hidden">
+            <div id="deckOptions" role="listbox" aria-label="Decks"></div>
+            <form id="newDeck">
+              <input id="deckNew" placeholder="Novo deck" aria-label="Nome do novo deck" autocomplete="off">
+              <button type="submit">Usar</button>
+            </form>
+          </div>
+          <input type="hidden" id="deckName">
+        </div>
         <div class="menu-wrap">
           <button type="button" id="exportBtn" class="ghost" aria-haspopup="menu" aria-expanded="false">Exportar <span data-icon="chevron-down"></span></button>
           <div id="exportMenu" class="menu hidden" role="menu">
@@ -47,8 +64,6 @@
             <hr>
             <label class="sw-row"><span>Incluir áudio</span><span class="switch"><input type="checkbox" id="withAudio"><span></span></span></label>
             <label class="sw-row"><span>Furigana no PDF</span><span class="switch"><input type="checkbox" id="pdfFurigana" checked><span></span></span></label>
-            <hr>
-            <button type="button" id="clearSel" role="menuitem" data-icon="x">Limpar seleção</button>
           </div>
         </div>
         <button type="button" id="toDeck" data-icon="plus">Adicionar ao deck</button>
@@ -64,6 +79,7 @@
 
       <div id="localStudy">
       <div id="deckView">
+        <div id="deckSummary" class="deck-summary"></div>
         <table class="decks">
           <thead><tr><th>Deck</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th><th></th></tr></thead>
           <tbody id="deckList"></tbody>
@@ -124,6 +140,7 @@
 
       <div id="ankiStudy" class="hidden">
         <div id="ankiDecks">
+          <div id="ankiSummary" class="deck-summary"></div>
           <table class="decks anki-decks">
             <thead><tr><th>Deck do Anki</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th></tr></thead>
             <tbody id="ankiDeckList"></tbody>
@@ -198,6 +215,11 @@
             <button type="button" class="link back" data-icon="chevron-left">Configurações</button>
             <h2>Aparência</h2>
             <div class="field">
+              <span>Estilo</span>
+              <div id="stylePick" class="style-grid"></div>
+              <input type="hidden" name="ui_style">
+            </div>
+            <div class="field" id="themeField">
               <span>Tema</span>
               <div class="seg" data-name="theme">
                 <button type="button" data-v="system">Sistema</button>
@@ -378,6 +400,7 @@
             <button type="button" class="link back" data-icon="chevron-left">Configurações</button>
             <h2>Sobre</h2>
             <p><strong>Japonês App</strong> <span id="appVersion"></span></p>
+            <div class="row"><button type="button" id="checkUpdate" class="secondary"><span>Procurar atualização</span></button></div>
             <ul>
               <li>Frases: <a href="https://tatoeba.org" target="_blank">Tatoeba</a>, CC BY 2.0 FR. Cada frase guarda o seu número no Tatoeba.</li>
               <li>Dicionário: <a href="https://www.edrdg.org/jmdict/j_jmdict.html" target="_blank">JMdict</a> © EDRDG, CC BY-SA 4.0, via <a href="https://github.com/scriptin/jmdict-simplified" target="_blank">jmdict-simplified</a>.</li>
@@ -396,6 +419,15 @@
       </div>
     </section>
   </main>
+
+  <div id="styleAsk" class="overlay hidden" role="dialog" aria-labelledby="styleAskTitle">
+    <div class="sheet">
+      <h2 id="styleAskTitle">Escolha o visual</h2>
+      <p class="hint">Toque para ver como fica. Dá para trocar depois em Configurações › Aparência.</p>
+      <div id="styleAskGrid" class="style-grid"></div>
+      <button type="button" id="styleAskDone">Continuar</button>
+    </div>
+  </div>
 
   <div id="setup" class="overlay hidden" role="dialog" aria-labelledby="setupTitle">
     <div class="sheet">

@@ -5,6 +5,7 @@
 //! and can run as Tauri commands.
 
 mod anki_study;
+pub mod update;
 mod settings;
 mod setup;
 mod vocab;

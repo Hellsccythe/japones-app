@@ -5,6 +5,7 @@ import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid
 import { ankiMessage } from './anki.js';
 import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts } from './anki-view.js';
 import { openSection } from './config.js';
+import { rowLook, summaryHtml } from './deck-look.js';
 import { tokensHtml } from './render.js';
 import { leaveStudy } from './estudar.js';
 
@@ -32,13 +33,15 @@ async function renderDecks() {
       String(err) === 'anki:droid_permission'
         ? '<button type="button" data-permit>Permitir acesso ao AnkiDroid</button>'
         : '<button type="button" class="link" data-retry>Tentar de novo</button>';
+    $('#ankiSummary').innerHTML = '';
     $('#ankiDeckList').innerHTML = row(`${escapeHtml(ankiMessage(err).text)} ${next}`);
     return;
   }
+  $('#ankiSummary').innerHTML = summaryHtml(decks);
   $('#ankiDeckList').innerHTML =
     decks
       .map(
-        (d) => `<tr>
+        (d) => `<tr ${rowLook(d.name, d.new, d.learn, d.review)}>
       <td><button class="deck-name" data-deck="${escapeHtml(d.name)}" title="Estudar">${escapeHtml(d.name)}</button>${d.total ? `<span class="total">${d.total} cards</span>` : ''}</td>
       ${num(d.new, 'new')}${num(d.learn, 'learn')}${num(d.review, 'due')}
     </tr>`,

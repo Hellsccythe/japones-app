@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Study AnkiDroid's decks (AnkiDroidPlugin.kt); the person is asked first. -->
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+    <!-- To hand a downloaded update to Android's installer (ApkInstallerPlugin.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
         <package android:name="com.ichi2.anki" />
     </queries>
