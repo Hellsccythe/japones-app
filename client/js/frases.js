@@ -10,6 +10,7 @@ import { openPalette } from './palette.js';
 import { needsAiSetup } from './ia.js';
 import { openQuickSetup, ensureReady } from './setup.js';
 import { deckChoices } from './decks.js';
+import { leaveHome } from './home.js';
 
 /** Selected cards, keyed by sentence so the same one isn't added twice. */
 const selected = new Map();
@@ -49,6 +50,7 @@ function sentenceHtml(ex) {
 
 function renderExamples(word) {
   const box = $('#examples');
+  leaveHome(word);
   if (!shown.length) {
     box.innerHTML = '<div class="empty">Nenhuma frase encontrada. Baixe as frases do Tatoeba em Configurações ou use “Gerar com IA”.</div>';
     return;

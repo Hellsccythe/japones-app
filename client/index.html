@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Japonês App</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="themes.css">
 </head>
 <body>
   <nav class="sidebar" aria-label="Abas">
@@ -31,6 +32,7 @@
         </form>
 
         <div id="wordInfo" class="word-info hidden"></div>
+        <div id="home" class="home"></div>
         <div id="examples" class="examples"></div>
       </div>
 
@@ -72,6 +74,7 @@
 
       <div id="localStudy">
       <div id="deckView">
+        <div id="deckSummary" class="deck-summary"></div>
         <table class="decks">
           <thead><tr><th>Deck</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th><th></th></tr></thead>
           <tbody id="deckList"></tbody>
@@ -132,6 +135,7 @@
 
       <div id="ankiStudy" class="hidden">
         <div id="ankiDecks">
+          <div id="ankiSummary" class="deck-summary"></div>
           <table class="decks anki-decks">
             <thead><tr><th>Deck do Anki</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th></tr></thead>
             <tbody id="ankiDeckList"></tbody>
@@ -206,6 +210,11 @@
             <button type="button" class="link back" data-icon="chevron-left">Configurações</button>
             <h2>Aparência</h2>
             <div class="field">
+              <span>Estilo</span>
+              <div id="stylePick" class="style-grid"></div>
+              <input type="hidden" name="ui_style">
+            </div>
+            <div class="field" id="themeField">
               <span>Tema</span>
               <div class="seg" data-name="theme">
                 <button type="button" data-v="system">Sistema</button>
@@ -404,6 +413,15 @@
       </div>
     </section>
   </main>
+
+  <div id="styleAsk" class="overlay hidden" role="dialog" aria-labelledby="styleAskTitle">
+    <div class="sheet">
+      <h2 id="styleAskTitle">Escolha o visual</h2>
+      <p class="hint">Toque para ver como fica. Dá para trocar depois em Configurações › Aparência.</p>
+      <div id="styleAskGrid" class="style-grid"></div>
+      <button type="button" id="styleAskDone">Continuar</button>
+    </div>
+  </div>
 
   <div id="setup" class="overlay hidden" role="dialog" aria-labelledby="setupTitle">
     <div class="sheet">

@@ -4,6 +4,7 @@ import { $, invoke, dialog, toast, busy, escapeHtml, play, stopAudio } from './a
 import { fillDeckName, setDeckList } from './frases.js';
 import { tokensHtml } from './render.js';
 import { icon } from './icons.js';
+import { rowLook, summaryHtml } from './deck-look.js';
 
 let decks = [];
 let editing = null;
@@ -36,13 +37,14 @@ export async function renderDecks() {
   $('#deckList').innerHTML =
     decks
       .map(
-        (d) => `<tr data-id="${d.id}">
+        (d) => `<tr data-id="${d.id}" ${rowLook(d.name, d.counts.new, d.counts.learning, d.counts.review)}>
       <td><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button><span class="total">${d.counts.total} cards</span></td>
       ${num(d.counts.new, 'new')}${num(d.counts.learning, 'learn')}${num(d.counts.review, 'due')}
       <td><button class="btn-icon gear" title="Opções" aria-label="Opções do deck">${icon('sliders', 16)}</button></td>
     </tr>`,
       )
       .join('') || '<tr><td colspan="5" class="empty">Nenhum deck ainda. Adicione frases em “Frases” ou importe um .apkg.</td></tr>';
+  $('#deckSummary').innerHTML = summaryHtml(decks.map((d) => ({ name: d.name, new: d.counts.new, learn: d.counts.learning, review: d.counts.review })));
   setDeckList(decks.map((d) => d.name));
   fillDeckName();
 }

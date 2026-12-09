@@ -46,6 +46,8 @@ pub struct Settings {
 
     /// "system", "light" or "dark".
     pub theme: String,
+    /// Visual style chosen on first run ("" = not chosen; see client/js/style-rules.js).
+    pub ui_style: String,
     /// Word-class colors chosen by the user (empty = the class's default).
     pub pos_colors: PosColors,
     pub pos_colors_on: bool,
@@ -87,6 +89,7 @@ impl Default for Settings {
             deck: "Japonês::Frases".into(),
             setup_done: false,
             theme: "system".into(),
+            ui_style: String::new(),
             pos_colors: PosColors::default(),
             pos_colors_on: true,
             jp_font_size: "medium".into(),
@@ -147,6 +150,7 @@ mod tests {
     fn old_settings_file_gets_new_defaults() {
         let s: Settings = serde_json::from_str(r#"{"llm_provider":"claude","deck":"X"}"#).unwrap();
         assert_eq!(s.theme, "system");
+        assert_eq!(s.ui_style, ""); // not chosen yet: the app asks
         assert!(s.pos_colors_on);
         assert!(s.pos_colors.light.is_empty() && s.pos_colors.dark.is_empty());
         assert_eq!(s.jp_font_size, "medium");
