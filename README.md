@@ -21,7 +21,7 @@ App em Rust (Tauri 2), para Windows e Android, para estudar japonês a partir de
 Na página de [Releases](../../releases) do GitHub:
 
 - **Windows**: `Japones-App_<versão>_windows-x64-setup.exe`. O instalador não tem assinatura de código paga, então o Windows pode avisar "O Windows protegeu o computador": clique em *Mais informações › Executar assim mesmo*.
-- **Android**: a partir da versão 0.2.0, ainda sem APK nas releases; para usar agora, compile seguindo as instruções abaixo.
+- **Android**: o APK (celulares ARM 64 bits, Android 7 ou mais novo) vem nas releases a partir da 0.3.0; permita instalar de fontes desconhecidas. Para compilar você mesmo, veja as instruções abaixo.
 
 Na primeira vez, o app mostra o que baixar (frases, dicionário, voz e IA) e o tamanho de cada item.
 
