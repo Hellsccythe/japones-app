@@ -5,6 +5,10 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.3.0]
+
+Primeira versão com APK para Android. A partir desta, o app avisa quando há versão nova e se atualiza com um toque; para chegar nela, instale à mão uma última vez.
+
 - **O app avisa quando há versão nova** e atualiza com um toque (também em Configurações › Sobre). No PC a atualização é assinada e conferida antes de instalar; no celular o app baixa o APK, confere e abre o instalador do Android, que pede a sua confirmação. Vale a partir desta versão: para chegar nela, instale à mão uma última vez.
 - **Estilos de visual**: na primeira vez, o app pergunta qual você prefere (Clássico, Violeta, Washi, Sakura ou Colorido), e dá para trocar em Configurações › Aparência. Os quatro novos mudam as cores, a tela inicial, os decks e os cards.
 - **Android**: o relógio e os ícones da barra de status continuam legíveis quando o app está escuro e o celular claro (ou o contrário).
