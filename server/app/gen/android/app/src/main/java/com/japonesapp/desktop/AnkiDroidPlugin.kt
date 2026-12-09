@@ -3,6 +3,8 @@ package com.japonesapp.desktop
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
+import android.util.Base64
+import androidx.core.content.FileProvider
 import android.content.pm.PackageManager
 import android.net.Uri
 import app.tauri.annotation.Command
@@ -14,6 +16,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.util.concurrent.Executors
 
 private const val ANKIDROID = "com.ichi2.anki"
@@ -26,6 +29,18 @@ class QueryArgs {
   var selection: String? = null
   var args: Array<String> = arrayOf()
   var projection: Array<String>? = null
+}
+
+@InvokeArg
+class WriteArgs {
+  lateinit var path: String
+  var values: Map<String, Any?> = mapOf()
+}
+
+@InvokeArg
+class MediaArgs {
+  lateinit var name: String
+  lateinit var data: String
 }
 
 @InvokeArg
@@ -101,6 +116,59 @@ class AnkiDroidPlugin(private val activity: Activity) : Plugin(activity) {
         reply.put("rows", rows)
       }
       reply
+    }
+  }
+
+  private fun contentValues(map: Map<String, Any?>) = ContentValues().apply {
+    for ((key, value) in map) when (value) {
+      null -> putNull(key)
+      is Int -> put(key, value)
+      is Long -> put(key, value)
+      is Double -> put(key, value)
+      is Boolean -> put(key, value)
+      else -> put(key, value.toString())
+    }
+  }
+
+  /** Adds a note type, deck or note; answers with the address of what it made. */
+  @Command
+  fun insert(invoke: Invoke) {
+    val w = invoke.parseArgs(WriteArgs::class.java)
+    off(invoke) {
+      val made = activity.contentResolver.insert(Uri.parse(BASE + w.path), contentValues(w.values))
+      JSObject().apply { put("uri", made?.toString()) }
+    }
+  }
+
+  @Command
+  fun update(invoke: Invoke) {
+    val w = invoke.parseArgs(WriteArgs::class.java)
+    off(invoke) {
+      val updated = activity.contentResolver.update(Uri.parse(BASE + w.path), contentValues(w.values), null, null)
+      JSObject().apply { put("updated", updated) }
+    }
+  }
+
+  /** Stores a sound in AnkiDroid's media folder: it reads our file through a content address. */
+  @Command
+  fun addMedia(invoke: Invoke) {
+    val m = invoke.parseArgs(MediaArgs::class.java)
+    off(invoke) {
+      val dir = File(activity.cacheDir, "to-anki").apply { mkdirs() }
+      val file = File(dir, m.name)
+      file.writeBytes(Base64.decode(m.data, Base64.DEFAULT))
+      try {
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+        activity.grantUriPermission(ANKIDROID, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val values = ContentValues().apply {
+          put("file_uri", uri.toString())
+          put("preferred_name", m.name.substringBeforeLast('.'))
+        }
+        val made = activity.contentResolver.insert(Uri.parse(BASE + "media"), values)
+        JSObject().apply { put("name", made?.lastPathSegment) }
+      } finally {
+        file.delete()
+      }
     }
   }
 

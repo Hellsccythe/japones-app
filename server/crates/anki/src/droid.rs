@@ -4,11 +4,14 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use base64::Engine;
 use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
 use crate::review::{Answered, CurrentCard, DeckStats, Reviewer};
-use crate::{Error, Result};
+use crate::{Card, Error, Result, BACK, CSS, FIELDS, FRONT, MODEL_NAME};
+
+const TEMPLATE_NAME: &str = "Leitura";
 
 /// AnkiDroid refuses a sync request made sooner than this after the last sync.
 const SYNC_INTERVAL: Duration = Duration::from_secs(120);
@@ -76,6 +79,107 @@ impl<B: Bridge> AnkiDroid<B> {
         Ok(reply["granted"] == true)
     }
 
+    /// AnkiDroid is installed and this app may use it.
+    async fn check_access(&self) -> Result<()> {
+        let status = self.call("status", json!({})).await?;
+        if status["installed"] != true {
+            return Err(Error::DroidMissing);
+        }
+        if status["granted"] != true {
+            return Err(Error::DroidPermission);
+        }
+        Ok(())
+    }
+
+    /// The id at the end of the address a provider insert answers with.
+    fn id_of(reply: &Value) -> Result<i64> {
+        reply["uri"]
+            .as_str()
+            .and_then(|u| u.rsplit('/').next())
+            .and_then(|id| id.parse().ok())
+            .ok_or_else(|| Error::Droid("resposta sem id".into()))
+    }
+
+    /// The id of our note type, creating it (fields, template, style) on first use.
+    async fn note_type(&self) -> Result<i64> {
+        let rows = self.query("models", None, &[]).await?;
+        if let Some(row) = rows.iter().find(|r| text(r, "name") == MODEL_NAME) {
+            return number(row, "_id");
+        }
+        let made = self
+            .call(
+                "insert",
+                json!({"path": "models", "values": {
+                    "name": MODEL_NAME, "field_names": FIELDS.join("\u{1f}"), "num_cards": 1,
+                    "css": CSS, "sort_field_index": 0,
+                }}),
+            )
+            .await?;
+        let id = Self::id_of(&made)?;
+        // The provider makes a plain template; ours has the furigana.
+        self.call(
+            "update",
+            json!({"path": format!("models/{id}/templates/0"), "values": {
+                "card_template_name": TEMPLATE_NAME, "question_format": FRONT, "answer_format": BACK,
+                "browser_question_format": "", "browser_answer_format": "",
+            }}),
+        )
+        .await?;
+        Ok(id)
+    }
+
+    /// The id of `name`, creating the deck if it doesn't exist.
+    async fn deck_id(&self, name: &str) -> Result<i64> {
+        let rows = self.query("decks", None, &[]).await?;
+        if let Some(row) = rows.iter().find(|r| text(r, "deck_name") == name) {
+            return number(row, "deck_id");
+        }
+        let made = self.call("insert", json!({"path": "decks", "values": {"deck_name": name}})).await?;
+        Self::id_of(&made)
+    }
+
+    /// Sentences of our note type already in the collection. A search with no
+    /// match answers with no cursor at all, which here only means "none".
+    async fn known_sentences(&self) -> Result<std::collections::HashSet<String>> {
+        let query = json!({"path": "notes", "selection": format!("note:\"{MODEL_NAME}\""), "args": [], "projection": ["flds"]});
+        let reply = self.call("query", query).await?;
+        Ok(reply["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|row| text(row, "flds").split('\u{1f}').nth(1).map(String::from))
+            .collect())
+    }
+
+    /// Adds the cards to `deck` (created if needed), skipping a sentence that
+    /// is already there. Returns how many were added.
+    pub async fn add_cards(&self, deck: &str, cards: &[Card], tags: &[String]) -> Result<usize> {
+        self.check_access().await?;
+        let model = self.note_type().await?;
+        let deck_id = self.deck_id(deck).await?;
+        let mut known = self.known_sentences().await?;
+        let mut added = 0;
+        for card in cards {
+            if !known.insert(card.sentence.clone()) {
+                continue;
+            }
+            let sound = match &card.audio {
+                Some(wav) => {
+                    let data = base64::engine::general_purpose::STANDARD.encode(wav);
+                    let stored = self.call("addMedia", json!({"name": card.audio_filename(), "data": data})).await?;
+                    format!("[sound:{}]", stored["name"].as_str().unwrap_or_default())
+                }
+                None => String::new(),
+            };
+            let values = json!({"mid": model, "flds": card.fields(&sound).join("\u{1f}"), "tags": tags.join(" ")});
+            let note = Self::id_of(&self.call("insert", json!({"path": "notes", "values": values})).await?)?;
+            // The provider files the note under the note type's own deck.
+            self.call("update", json!({"path": format!("notes/{note}/cards/0"), "values": {"deck_id": deck_id}})).await?;
+            added += 1;
+        }
+        Ok(added)
+    }
+
     async fn call(&self, command: &str, args: Value) -> Result<Value> {
         // A provider stuck behind AnkiDroid's own work must not freeze the screen.
         match tokio::time::timeout(self.timeout, self.bridge.call(command, args)).await {
@@ -118,13 +222,7 @@ impl<B: Bridge> AnkiDroid<B> {
 
 impl<B: Bridge> Reviewer for AnkiDroid<B> {
     async fn review_decks(&self) -> Result<Vec<DeckStats>> {
-        let status = self.call("status", json!({})).await?;
-        if status["installed"] != true {
-            return Err(Error::DroidMissing);
-        }
-        if status["granted"] != true {
-            return Err(Error::DroidPermission);
-        }
+        self.check_access().await?;
         let mut decks: Vec<DeckStats> = self
             .query("decks", None, &[])
             .await?
@@ -436,5 +534,129 @@ mod tests {
         d.timeout = std::time::Duration::from_millis(20);
         let reply = tokio::time::timeout(std::time::Duration::from_secs(2), d.review_decks()).await.expect("hung");
         assert_eq!(reply.unwrap_err().to_string(), "AnkiDroid: não respondeu a tempo");
+    }
+
+    // ---- sending cards to AnkiDroid ----
+
+    fn card(sentence: &str) -> crate::Card {
+        crate::Card {
+            word: "食べる".into(),
+            sentence: sentence.into(),
+            sentence_furigana: " 食[た]べる".into(),
+            translation: "comer".into(),
+            note: String::new(),
+            audio: None,
+            audio_credit: None,
+            schedule: None,
+        }
+    }
+
+    /// What the provider answers when the deck and the note type already exist.
+    fn known(path: &str) -> Option<Reply> {
+        match path {
+            "models" => Some(Ok(json!({"rows": [{"_id": "55", "name": "Japones App"}, {"_id": "3", "name": "Basic"}]}))),
+            "decks" => Some(Ok(json!({"rows": [{"deck_name": "Japonês::Frases", "deck_id": "9", "deck_count": "[0,0,0]"}]}))),
+            _ => None,
+        }
+    }
+
+    fn inserts(log: &Log) -> Vec<Value> {
+        calls(log, "insert")
+    }
+
+    #[tokio::test]
+    async fn cards_are_added_to_the_chosen_deck() {
+        let (d, log) = droid_with(|c, a| match (c, a["path"].as_str().unwrap_or_default()) {
+            ("query", p) if known(p).is_some() => known(p),
+            ("query", "notes") => Some(Ok(json!({}))),
+            ("insert", "notes") => Some(Ok(json!({"uri": "content://com.ichi2.anki.flashcards/notes/777"}))),
+            ("update", _) => Some(Ok(json!({"updated": 1}))),
+            _ => None,
+        });
+        let added = d.add_cards("Japonês::Frases", &[card("パンを食べる。")], &["japones-app".into()]).await.unwrap();
+        assert_eq!(added, 1);
+        let note = &inserts(&log)[0];
+        assert_eq!(note["values"]["mid"], 55);
+        assert_eq!(note["values"]["tags"], "japones-app");
+        let flds = note["values"]["flds"].as_str().unwrap();
+        assert_eq!(flds.split('\u{1f}').collect::<Vec<_>>(), ["食べる", "パンを食べる。", " 食[た]べる", "comer", "", ""]);
+        // The provider files a note under the note type's own deck: move it.
+        let moved = calls(&log, "update").into_iter().find(|a| a["path"] == "notes/777/cards/0").unwrap();
+        assert_eq!(moved["values"]["deck_id"], 9);
+    }
+
+    #[tokio::test]
+    async fn the_note_type_and_the_deck_are_created_when_missing() {
+        let (d, log) = droid_with(|c, a| match (c, a["path"].as_str().unwrap_or_default()) {
+            ("query", "models") => Some(Ok(json!({"rows": [{"_id": "3", "name": "Basic"}]}))),
+            ("query", "decks") => Some(Ok(json!({"rows": []}))),
+            ("query", "notes") => Some(Ok(json!({}))),
+            ("insert", "models") => Some(Ok(json!({"uri": "content://com.ichi2.anki.flashcards/models/66"}))),
+            ("insert", "decks") => Some(Ok(json!({"uri": "content://com.ichi2.anki.flashcards/decks/12"}))),
+            ("insert", "notes") => Some(Ok(json!({"uri": "content://com.ichi2.anki.flashcards/notes/777"}))),
+            ("update", _) => Some(Ok(json!({"updated": 1}))),
+            _ => None,
+        });
+        assert_eq!(d.add_cards("Novo deck", &[card("a")], &[]).await.unwrap(), 1);
+        let all = inserts(&log);
+        let model = all.iter().find(|a| a["path"] == "models").unwrap();
+        assert_eq!(model["values"]["name"], "Japones App");
+        assert_eq!(model["values"]["num_cards"], 1);
+        assert_eq!(model["values"]["field_names"].as_str().unwrap().split('\u{1f}').count(), 6);
+        let template = calls(&log, "update").into_iter().find(|a| a["path"] == "models/66/templates/0").unwrap();
+        assert!(template["values"]["question_format"].as_str().unwrap().contains("{{Sentence}}"));
+        assert!(template["values"]["answer_format"].as_str().unwrap().contains("furigana:Furigana"));
+        assert_eq!(all.iter().find(|a| a["path"] == "decks").unwrap()["values"]["deck_name"], "Novo deck");
+        let note = all.iter().find(|a| a["path"] == "notes").unwrap();
+        assert_eq!(note["values"]["mid"], 66);
+        let moved = calls(&log, "update").into_iter().find(|a| a["path"] == "notes/777/cards/0").unwrap();
+        assert_eq!(moved["values"]["deck_id"], 12);
+    }
+
+    #[tokio::test]
+    async fn a_sentence_already_in_the_note_type_is_skipped() {
+        let there = format!("食べる\u{1f}パンを食べる。\u{1f}x\u{1f}y\u{1f}\u{1f}");
+        let (d, log) = droid_with(move |c, a| match (c, a["path"].as_str().unwrap_or_default()) {
+            ("query", p) if known(p).is_some() => known(p),
+            ("query", "notes") => Some(Ok(json!({"rows": [{"flds": there}]}))),
+            ("insert", "notes") => Some(Ok(json!({"uri": "content://x/notes/778"}))),
+            ("update", _) => Some(Ok(json!({"updated": 1}))),
+            _ => None,
+        });
+        let both = [card("パンを食べる。"), card("水を飲む。")];
+        assert_eq!(d.add_cards("Japonês::Frases", &both, &[]).await.unwrap(), 1);
+        assert_eq!(inserts(&log).len(), 1);
+        assert!(inserts(&log)[0]["values"]["flds"].as_str().unwrap().contains("水を飲む。"));
+    }
+
+    #[tokio::test]
+    async fn audio_goes_through_the_media_command() {
+        let (d, log) = droid_with(|c, a| match (c, a["path"].as_str().unwrap_or_default()) {
+            ("query", p) if known(p).is_some() => known(p),
+            ("query", "notes") => Some(Ok(json!({}))),
+            ("addMedia", _) => Some(Ok(json!({"name": "japones_app_1_x.wav"}))),
+            ("insert", "notes") => Some(Ok(json!({"uri": "content://x/notes/779"}))),
+            ("update", _) => Some(Ok(json!({"updated": 1}))),
+            _ => None,
+        });
+        let mut c = card("a");
+        c.audio = Some(vec![1, 2, 3]);
+        c.audio_credit = Some("VOICEVOX:ずんだもん".into());
+        d.add_cards("Japonês::Frases", &[c.clone()], &[]).await.unwrap();
+        let media = &calls(&log, "addMedia")[0];
+        assert_eq!(media["name"], c.audio_filename());
+        assert_eq!(media["data"], "AQID");
+        let flds = inserts(&log)[0]["values"]["flds"].as_str().unwrap().to_string();
+        let audio = flds.split('\u{1f}').nth(5).unwrap();
+        assert!(audio.starts_with("[sound:japones_app_1_x.wav]") && audio.contains("ずんだもん"), "{audio}");
+    }
+
+    #[tokio::test]
+    async fn without_access_nothing_is_written() {
+        let (d, log) = droid_with(|c, _| (c == "status").then(|| Ok(json!({"installed": true, "granted": false}))));
+        assert!(matches!(d.add_cards("X", &[card("a")], &[]).await, Err(Error::DroidPermission)));
+        assert!(inserts(&log).is_empty());
+        let (d, _) = droid_with(|c, _| (c == "status").then(|| Ok(json!({"installed": false, "granted": false}))));
+        assert!(matches!(d.add_cards("X", &[card("a")], &[]).await, Err(Error::DroidMissing)));
     }
 }

@@ -703,14 +703,25 @@ impl Engine {
         Ok(cards)
     }
 
-    /// Sends cards to a running Anki. Returns how many were added.
-    pub async fn export_anki_connect(&self, inputs: &[CardInput], with_audio: bool) -> Result<usize> {
-        let s = self.settings();
-        let client = anki::AnkiConnect::new(Some(s.anki_connect_url.clone()));
+    /// Sends cards to `deck` of a running Anki. Returns how many were added.
+    pub async fn export_anki_connect(&self, deck: &str, inputs: &[CardInput], with_audio: bool) -> Result<usize> {
+        let client = anki::AnkiConnect::new(Some(self.settings().anki_connect_url.clone()));
         // Fail before generating audio, which is the slow part.
         client.check().await?;
         let cards = self.build_cards(inputs, with_audio).await?;
-        Ok(client.add_cards(&s.deck, &cards, &tags()).await?)
+        Ok(client.add_cards(deck, &cards, &tags()).await?)
+    }
+
+    /// The same, for AnkiDroid on the phone.
+    pub async fn send_to_ankidroid<B: anki::droid::Bridge>(
+        &self,
+        droid: &anki::droid::AnkiDroid<B>,
+        deck: &str,
+        inputs: &[CardInput],
+        with_audio: bool,
+    ) -> Result<usize> {
+        let cards = self.build_cards(inputs, with_audio).await?;
+        Ok(droid.add_cards(deck, &cards, &tags()).await?)
     }
 
     /// Checks the AnkiConnect connection. Returns the add-on version.

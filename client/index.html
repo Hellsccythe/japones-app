@@ -44,29 +44,7 @@
       <div id="selBar" class="sel-bar hidden" role="region" aria-label="Frases selecionadas">
         <button type="button" id="clearSel" class="btn-icon" title="Fechar e limpar a seleção" aria-label="Fechar e limpar a seleção" data-icon="x"></button>
         <span class="sel-count"><strong id="selCount">0</strong> <span id="selLabel">selecionadas</span></span>
-        <div class="menu-wrap deck-pick">
-          <button type="button" id="deckBtn" class="ghost" aria-haspopup="listbox" aria-expanded="false" aria-label="Deck de destino"><span data-icon="archive"></span><span id="deckLabel"></span><span data-icon="chevron-down"></span></button>
-          <div id="deckMenu" class="menu hidden">
-            <div id="deckOptions" role="listbox" aria-label="Decks"></div>
-            <form id="newDeck">
-              <input id="deckNew" placeholder="Novo deck" aria-label="Nome do novo deck" autocomplete="off">
-              <button type="submit">Usar</button>
-            </form>
-          </div>
-          <input type="hidden" id="deckName">
-        </div>
-        <div class="menu-wrap">
-          <button type="button" id="exportBtn" class="ghost" aria-haspopup="menu" aria-expanded="false">Exportar <span data-icon="chevron-down"></span></button>
-          <div id="exportMenu" class="menu hidden" role="menu">
-            <button type="button" id="toAnki" class="desktop-only" role="menuitem" data-icon="archive">Enviar ao Anki</button>
-            <button type="button" id="toApkg" role="menuitem" data-icon="download">Salvar .apkg</button>
-            <button type="button" id="toPdf" role="menuitem" data-icon="file">Salvar PDF</button>
-            <hr>
-            <label class="sw-row"><span>Incluir áudio</span><span class="switch"><input type="checkbox" id="withAudio"><span></span></span></label>
-            <label class="sw-row"><span>Furigana no PDF</span><span class="switch"><input type="checkbox" id="pdfFurigana" checked><span></span></span></label>
-          </div>
-        </div>
-        <button type="button" id="toDeck" data-icon="plus">Adicionar ao deck</button>
+        <button type="button" id="sendBtn" data-icon="upload">Enviar</button>
       </div>
     </section>
 
@@ -419,6 +397,22 @@
       </div>
     </section>
   </main>
+
+  <div id="send" class="overlay hidden" role="dialog" aria-labelledby="sendTitle">
+    <div class="sheet">
+      <div class="row head">
+        <button type="button" id="sendBack" class="btn-icon hidden" title="Voltar" aria-label="Voltar" data-icon="chevron-left"></button>
+        <h2 id="sendTitle">Enviar para…</h2><span class="grow"></span>
+        <button type="button" id="sendClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button>
+      </div>
+      <p id="sendHint" class="hint"></p>
+      <div id="sendBody" class="send-grid"></div>
+      <div id="sendOptions" class="send-options">
+        <label class="sw-row"><span>Incluir áudio<small>No Anki e no arquivo .apkg</small></span><span class="switch"><input type="checkbox" id="sendAudio"><span></span></span></label>
+        <label class="sw-row"><span>Furigana no PDF</span><span class="switch"><input type="checkbox" id="sendFurigana" checked><span></span></span></label>
+      </div>
+    </div>
+  </div>
 
   <div id="styleAsk" class="overlay hidden" role="dialog" aria-labelledby="styleAskTitle">
     <div class="sheet">

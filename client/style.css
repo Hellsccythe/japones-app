@@ -256,25 +256,21 @@ ruby rt { font-size: .5em; color: var(--muted); }
 }
 .sel-count { color: var(--muted); white-space: nowrap; }
 .sel-count strong { color: var(--text); font-variant-numeric: tabular-nums; }
-.deck-pick { flex: 1; min-width: 0; }
-#deckBtn { width: 100%; justify-content: flex-start; }
-#deckLabel { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#deckMenu { left: 0; right: 0; }
-#deckOptions { display: flex; flex-direction: column; gap: 2px; max-height: 40vh; overflow-y: auto; }
-#deckOptions button { justify-content: space-between; text-align: left; min-height: 40px; background: none; border: none; color: var(--text); padding: 8px 10px; font-weight: 400; overflow-wrap: anywhere; }
-#deckOptions button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
-#newDeck { display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
-#newDeck input { flex: 1; min-width: 0; }
-.menu-wrap { position: relative; }
-.menu {
-  position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 230px; z-index: 7;
-  display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
-}
-.menu > button { justify-content: flex-start; background: none; border: none; color: var(--text); padding: 8px 10px; font-weight: 400; }
-.menu > button:hover:not(:disabled) { background: var(--surface-2); filter: none; }
-.menu .sw-row { padding: 6px 10px; font-weight: 400; }
-.menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
+.sel-count { flex: 1; }
+/* The send window: destinations and decks as cards. */
+.send-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.send-plain { margin: 10px 0 14px; }
+button.send-card { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; min-height: 84px; padding: 14px; text-align: left; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
+button.send-card:hover:not(:disabled) { border-color: var(--accent); filter: none; }
+button.send-card b { font-weight: 600; overflow-wrap: anywhere; }
+button.send-card small { color: var(--muted); font-weight: 400; font-size: 12px; }
+button.send-card .ic { color: var(--accent); }
+button.send-card.last { border-color: var(--accent); background: var(--accent-soft); }
+button.send-card.new { border-style: dashed; }
+.send-new { grid-column: 1 / -1; display: flex; gap: 8px; }
+.send-new input { flex: 1; min-width: 0; }
+.send-options { border-top: 1px solid var(--border); padding-top: 6px; }
+.send-options small { display: block; }
 
 .sw-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; font-size: 13px; }
 .texto { max-width: 860px; }
@@ -489,9 +485,6 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .v-grid { grid-template-columns: auto 1fr; }
   .v-gloss { grid-column: 1 / -1; padding-bottom: 4px; }
   .sel-bar { left: 8px; right: 8px; bottom: calc(var(--nav-h) + 8px + var(--sa-bottom)); flex-wrap: wrap; gap: 8px; }
-  .sel-bar .deck-pick { flex-basis: 100%; order: 3; }
-  .sel-count { flex: 1; }
-  .sel-bar #toDeck { flex: 1; }
   .has-sel main { padding-bottom: calc(var(--nav-h) + 150px + var(--sa-bottom)); }
   .has-sel .toast { bottom: calc(var(--nav-h) + 140px + var(--sa-bottom)); }
   .ex .sentence { font-size: calc(var(--jp-size) - 2px); }
