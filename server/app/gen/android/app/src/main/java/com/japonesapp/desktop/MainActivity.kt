@@ -5,6 +5,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
@@ -22,6 +23,15 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(object {
       @JavascriptInterface fun get(): String = insetsJson
+
+      // The page's theme may differ from the phone's: keep the clock and the
+      // battery readable over it (client/js/theme.js).
+      @JavascriptInterface fun setLight(light: Boolean) = runOnUiThread {
+        WindowCompat.getInsetsController(window, window.decorView).run {
+          isAppearanceLightStatusBars = light
+          isAppearanceLightNavigationBars = light
+        }
+      }
     }, "AndroidInsets")
     ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
       val i = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())

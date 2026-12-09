@@ -1,13 +1,17 @@
 /* The visual styles beyond the classic one (client/js/style-rules.js).
    Colors also apply to the picker's previews; layout only to the page. */
 
-.style-demo[data-style='classico'] { --bg: #111214; --surface: #1b1c20; --text: #ececef; --accent: #8b9cf7; }
+.style-demo[data-style='classico'] { --bg: #111214; --surface: #1b1c20; --surface-2: #23252a; --text: #ececef; --muted: #8d8f98; --accent: #8b9cf7; --border: #2e3036; --ok: #6fcf97; --warn: #e0b050; --bad: #f08080; --pos-noun: #7cc4e8; }
+@media (prefers-color-scheme: light) {
+  .style-demo[data-style='classico'] { --bg: #f7f6f3; --surface: #fff; --surface-2: #f2f1ed; --text: #1f1f1f; --muted: #6b6a66; --accent: #3b5ba9; --border: #e6e4de; --ok: #2e7d5b; --warn: #a86f0c; --bad: #c0392b; --pos-noun: #2f5fb3; }
+}
 
 :root[data-style='violeta'], .style-demo[data-style='violeta'] {
   --bg: #0e0e11; --sidebar: #141418; --surface: #18181d; --surface-2: #202027; --surface-3: #2a2a33;
   --text: #ececf1; --muted: #a3a3af; --faint: #6f6f7b; --accent: #a78bfa; --on-accent: #fff;
   --accent-soft: rgba(139, 92, 246, .16); --ring: rgba(139, 92, 246, .45); --border: #2a2a33; --ok: #34d399; --bad: #f87171;
-  --accent-fill: linear-gradient(135deg, #8b5cf6, #db2777);
+  --accent-fill: linear-gradient(135deg, #8b5cf6, #db2777); --warn: #e0b050;
+  --pos-noun: #7cc4e8; --pos-verb: #f0937d; --pos-particle: #9a9ca5; --pos-adjective: #7fcba4; --pos-auxiliary: #c8a2e0;
 }
 :root[data-style='washi'], .style-demo[data-style='washi'] {
   --bg: #f6f1e7; --sidebar: #efe8da; --surface: #fffdf8; --surface-2: #f1eadc; --surface-3: #e5dcc9;
@@ -37,10 +41,40 @@ button.style-opt { flex-direction: column; align-items: stretch; justify-content
 button.style-opt.on { border-color: var(--accent); }
 .style-opt small { color: var(--muted); font-weight: 400; font-size: 12px; }
 .style-name { font-weight: 700; }
-.style-demo { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 10px; background: var(--bg); border: 1px solid rgba(128, 128, 128, .35); }
-.style-demo i { font-style: normal; font-family: var(--jp); font-size: 20px; color: var(--text); background: var(--surface); border-radius: 8px; padding: 2px 14px; }
-.style-demo b { width: 70%; height: 10px; border-radius: 99px; background: var(--accent-fill, var(--accent)); }
-#styleAskDone { width: 100%; min-height: 46px; }
+.style-demo { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; height: 168px; padding: 8px; overflow: hidden; border-radius: 10px; background: var(--bg); color: var(--text); border: 1px solid rgba(128, 128, 128, .35); font-size: 10px; line-height: 1.2; text-align: center; }
+.style-demo i { font-style: normal; }
+.d-top { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.d-search { width: 100%; padding: 6px 8px; text-align: left; color: var(--muted); background: var(--surface-2); border-radius: 6px; }
+.d-hero { font-size: 24px; font-weight: 700; color: #c26ad8; }
+.d-stamp { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: var(--accent); border: 2px solid var(--accent); border-radius: 5px; transform: rotate(-6deg); }
+.d-title { font-size: 12px; font-weight: 700; }
+.d-ring { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: 800; border-radius: 50%; background: radial-gradient(var(--bg) 58%, transparent 60%), conic-gradient(var(--pos-noun) 0 45%, var(--accent) 45% 60%, var(--ok) 60% 100%); }
+.d-fox { font-size: 24px; }
+.d-deck { display: flex; flex-direction: column; gap: 4px; padding: 7px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.d-counts { display: flex; justify-content: space-between; gap: 4px; font-weight: 800; }
+.d-counts i { flex: 1; text-align: center; border-radius: 5px; }
+.d-counts i:nth-child(1) { color: var(--pos-noun); }
+.d-counts i:nth-child(2) { color: var(--bad); }
+.d-counts i:nth-child(3) { color: var(--ok); }
+.d-rates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; font-size: 8px; font-weight: 700; }
+.d-rates i { --c: var(--bad); padding: 5px 0; border-radius: 5px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--surface)); overflow: hidden; }
+.d-rates i:nth-child(2) { --c: var(--warn); }
+.d-rates i:nth-child(3) { --c: var(--ok); }
+.d-rates i:nth-child(4) { --c: var(--accent); }
+.style-demo[data-style='violeta'] .d-deck { border-left: 3px solid #a855f7; }
+.style-demo[data-style='violeta'] .d-counts i { padding: 3px 0; background: color-mix(in srgb, currentColor 16%, transparent); }
+.style-demo[data-style='washi'] .d-deck { display: grid; grid-template-columns: 24px 1fr; column-gap: 7px; background: none; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 5px 0; }
+.style-demo[data-style='washi'] .d-deck::before { content: "書"; grid-row: 1 / span 2; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-family: var(--jp); font-size: 14px; color: var(--on-accent); background: var(--accent); border-radius: 4px; }
+.style-demo[data-style='washi'] .d-deck b { font-family: var(--jp); }
+.style-demo[data-style='washi'] .d-rates i { background: var(--surface); border-bottom: 3px solid var(--c); }
+.style-demo[data-style='sakura'] .d-deck::after { content: ""; height: 4px; border-radius: 9px; background: linear-gradient(90deg, var(--pos-noun) 0 45%, var(--accent) 45% 60%, var(--ok) 60% 100%); }
+.style-demo[data-style='sakura'] .d-rates i { color: #10142b; background: var(--c); }
+.style-demo[data-style='sakura'] .d-rates i:nth-child(4) { --c: var(--pos-noun); }
+.style-demo[data-style='colorido'] .d-deck { color: #fff; background: #5848d6; border: none; box-shadow: 0 3px 0 #3f31ab; }
+.style-demo[data-style='colorido'] .d-counts i { color: #fff; padding: 3px 0; background: rgba(255, 255, 255, .2); }
+.style-demo[data-style='colorido'] .d-rates i { color: #fff; background: var(--c); box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 70%, #000); }
+/* The shadow hides what scrolls past under the button, inside the sheet's padding. */
+#styleAskDone { position: sticky; bottom: 0; width: 100%; min-height: 46px; box-shadow: 0 22px 0 var(--surface), 0 -8px 0 var(--surface); }
 
 /* ---------- home, before the first search ---------- */
 .home:empty { display: none; }

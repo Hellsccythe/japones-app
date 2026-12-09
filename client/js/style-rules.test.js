@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STYLES, styleOf, themeFor, deckShare, WORDS, wordOfDay, addRecent } from './style-rules.js';
+import { STYLES, styleOf, themeFor, deckShare, WORDS, wordOfDay, addRecent, demoHtml } from './style-rules.js';
 
 test('there are the classic look and the four new ones', () => {
   assert.deepEqual(STYLES.map((s) => s.id), ['classico', 'violeta', 'washi', 'sakura', 'colorido']);
@@ -34,4 +34,12 @@ test('recent searches keep the newest first, without repeats', () => {
   assert.deepEqual(addRecent(['a', 'b', 'c'], 'b'), ['b', 'a', 'c']);
   assert.deepEqual(addRecent(['a', 'b', 'c', 'd', 'e'], 'f'), ['f', 'a', 'b', 'c', 'd']);
   assert.deepEqual(addRecent([], ''), []);
+});
+
+test('each preview shows a deck and the answer buttons, each in its own way', () => {
+  const demos = STYLES.map((s) => demoHtml(s.id));
+  for (const demo of demos) {
+    for (const part of ['Escrita', 'Errei', 'Difícil', 'Bom', 'Fácil']) assert.ok(demo.includes(part), part);
+  }
+  assert.equal(new Set(demos).size, STYLES.length);
 });

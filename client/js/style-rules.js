@@ -63,3 +63,16 @@ export function wordOfDay(date) {
 
 /** The last searches, newest first. */
 export const addRecent = (list, word) => (word ? [word, ...list.filter((x) => x !== word)].slice(0, 5) : list);
+
+// A miniature of each style: the top of the home screen, a deck and the answer buttons.
+const TOPS = {
+  classico: '<span class="d-search">⌕ Palavra</span>',
+  violeta: '<span class="d-hero jp">日本語</span>',
+  washi: '<span class="d-stamp jp">学</span><span class="d-title jp">今日の言葉</span>',
+  sakura: '<span class="d-ring">49</span><span class="d-title jp">こんにちは</span>',
+  colorido: '<span class="d-fox">🦊</span><span class="d-title">Que palavra?</span>',
+};
+
+export const demoHtml = (id) => `<span class="d-top">${TOPS[styleOf(id)]}</span>
+  <span class="d-deck"><b>Escrita japonesa</b><span class="d-counts"><i>23</i><i>7</i><i>19</i></span></span>
+  <span class="d-rates"><i>Errei</i><i>Difícil</i><i>Bom</i><i>Fácil</i></span>`;
