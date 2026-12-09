@@ -78,6 +78,7 @@ O workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) gera
    - `ANDROID_KEYSTORE_BASE64`: o resultado de `base64 -w0 japones-release.jks`;
    - `ANDROID_KEYSTORE_PASSWORD`: a senha;
    - `ANDROID_KEY_ALIAS`: `japones`.
+   **E, também uma vez só, a chave das atualizações do PC**: `scripts\chave-atualizacao.cmd` cria o arquivo e grava os secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (a metade pública fica em `server/app/tauri.conf.json`). Sem essa chave e a senha, quem já instalou o app deixa de receber atualizações.
 2. Suba a versão em `Cargo.toml` (`[workspace.package]`) e em `server/app/tauri.conf.json`, e escreva a seção `## [x.y.z]` no [CHANGELOG.md](CHANGELOG.md).
 3. Crie e envie a tag:
 

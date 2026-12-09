@@ -328,6 +328,8 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .settings label:not(.inline):not(.switch):not(.sw-row) { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .log { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; max-height: 180px; overflow: auto; font-size: 12px; margin: 0; white-space: pre-wrap; }
 
+.update-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 auto 14px; max-width: 860px; padding: 10px 12px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius); }
+.update-bar > span { flex: 1; min-width: 140px; }
 .toast { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; position: fixed; bottom: 20px; left: calc(50% + var(--nav-w) / 2); transform: translateX(-50%); background: var(--surface-3); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 10px 18px; border-radius: 10px; max-width: 80vw; z-index: 30; }
 .toast.error { background: color-mix(in srgb, var(--bad) 22%, var(--surface)); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 .empty { color: var(--muted); padding: 20px 0; }

@@ -21,6 +21,14 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkxNjM5NTYyQUEyQzdBOTUKUldTVmVpeXFZcFZqa2RLM28zU1dTQUxkb0ZhYTFCUWtpc3kzMGpWZ3JSTFJSUWRXSnBqQ0UzZ1IK",
+      "endpoints": [
+        "https://github.com/Hellsccythe/japones-app/releases/latest/download/latest.json"
+      ]
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [

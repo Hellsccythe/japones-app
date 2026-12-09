@@ -19,6 +19,11 @@
   </nav>
 
   <main>
+    <div id="updateBar" class="update-bar hidden" role="status">
+      <span id="updateText"></span>
+      <button type="button" id="updateNow"><span>Atualizar</span></button>
+      <button type="button" id="updateLater" class="btn-icon" title="Depois" aria-label="Depois" data-icon="x"></button>
+    </div>
     <!-- Frases -->
     <section id="tab-frases" class="panel active">
       <div class="frases">
@@ -395,6 +400,7 @@
             <button type="button" class="link back" data-icon="chevron-left">Configurações</button>
             <h2>Sobre</h2>
             <p><strong>Japonês App</strong> <span id="appVersion"></span></p>
+            <div class="row"><button type="button" id="checkUpdate" class="secondary"><span>Procurar atualização</span></button></div>
             <ul>
               <li>Frases: <a href="https://tatoeba.org" target="_blank">Tatoeba</a>, CC BY 2.0 FR. Cada frase guarda o seu número no Tatoeba.</li>
               <li>Dicionário: <a href="https://www.edrdg.org/jmdict/j_jmdict.html" target="_blank">JMdict</a> © EDRDG, CC BY-SA 4.0, via <a href="https://github.com/scriptin/jmdict-simplified" target="_blank">jmdict-simplified</a>.</li>
