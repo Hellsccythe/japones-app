@@ -9,12 +9,14 @@ import { tokensHtml, vocabHtml, legendHtml, copyText } from './render.js';
 import { openPalette } from './palette.js';
 import { needsAiSetup } from './ia.js';
 import { openQuickSetup, ensureReady } from './setup.js';
+import { deckChoices } from './decks.js';
 
 /** Selected cards, keyed by sentence so the same one isn't added twice. */
 const selected = new Map();
 /** Sentences on screen; each may carry `vocab` once its details were opened. */
 let shown = [];
 let currentWord = '';
+let deckList = [];
 
 const exampleAt = (el) => shown[el.closest('.ex').dataset.i];
 
@@ -24,7 +26,7 @@ function renderSelected() {
   $('#selLabel').textContent = n === 1 ? 'selecionada' : 'selecionadas';
   $('#selBar').classList.toggle('hidden', !n);
   document.body.classList.toggle('has-sel', n > 0);
-  if (!n) closeMenu();
+  if (!n) closeMenus();
   document.querySelectorAll('.ex').forEach((el) => {
     const on = selected.has(shown[el.dataset.i].japanese);
     el.classList.toggle('on', on);
@@ -129,7 +131,7 @@ function translateVocab(btn) {
       if (needsAiSetup(err)) openQuickSetup('ia');
       else toast('IA: ' + err, true);
     }
-  });
+  }, 'Traduzindo…');
 }
 
 
@@ -192,25 +194,57 @@ function cards() {
   return [...selected.values()];
 }
 
+// ---------- deck choice and export menu ----------
+function setDeck(name) {
+  $('#deckName').value = name;
+  $('#deckLabel').textContent = name;
+  renderDeckOptions();
+}
+
+function renderDeckOptions() {
+  const current = $('#deckName').value;
+  $('#deckOptions').innerHTML = deckChoices(deckList, current)
+    .map(
+      (d) => `<button type="button" role="option" aria-selected="${d === current}" data-deck="${escapeHtml(d)}">
+        <span>${escapeHtml(d)}</span>${d === current ? icon('check', 16) : ''}</button>`,
+    )
+    .join('');
+}
+
+/** The decks that exist in the app, offered by the menu. */
+export function setDeckList(names) {
+  deckList = names;
+  renderDeckOptions();
+}
+
 /** The deck field's starting value: the last deck used, else the one in the settings. */
 export function fillDeckName() {
   if ($('#deckName').value) return;
+  let last = '';
   try {
-    $('#deckName').value = localStorage.getItem('lastDeck') ?? '';
+    last = localStorage.getItem('lastDeck') ?? '';
   } catch {}
-  if (!$('#deckName').value) $('#deckName').value = getLoaded().deck || 'Japonês';
+  setDeck(last || getLoaded().deck || 'Japonês');
 }
 
-// ---------- export menu ----------
-function closeMenu() {
-  $('#exportMenu').classList.add('hidden');
-  $('#exportBtn').setAttribute('aria-expanded', 'false');
+const MENUS = [
+  ['#exportBtn', '#exportMenu'],
+  ['#deckBtn', '#deckMenu'],
+];
+
+/** Closes every menu of the bar, except the one `keep` is inside of. */
+function closeMenus(keep) {
+  for (const [button, menu] of MENUS) {
+    if (keep && $(button).parentElement.contains(keep)) continue;
+    $(menu).classList.add('hidden');
+    $(button).setAttribute('aria-expanded', 'false');
+  }
 }
 
-function toggleMenu() {
-  const open = $('#exportMenu').classList.contains('hidden');
-  $('#exportMenu').classList.toggle('hidden', !open);
-  $('#exportBtn').setAttribute('aria-expanded', String(open));
+function toggleMenu(button, menu) {
+  const open = $(menu).classList.contains('hidden');
+  $(menu).classList.toggle('hidden', !open);
+  $(button).setAttribute('aria-expanded', String(open));
 }
 
 /** How many sentences a search asks for, and whether the AI tops it up (Configurações). */
@@ -281,11 +315,25 @@ export function init() {
     });
   });
 
-  $('#exportBtn').addEventListener('click', toggleMenu);
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.menu-wrap')) closeMenu();
+  for (const [button, menu] of MENUS) $(button).addEventListener('click', () => toggleMenu(button, menu));
+  // `composedPath` still holds the target if the click re-rendered the list.
+  document.addEventListener('click', (e) => closeMenus(e.composedPath()[0]));
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenus());
+
+  $('#deckOptions').addEventListener('click', (e) => {
+    const option = e.target.closest('[data-deck]');
+    if (!option) return;
+    setDeck(option.dataset.deck);
+    closeMenus();
   });
-  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenu());
+  $('#newDeck').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('#deckNew').value.trim();
+    if (!name) return $('#deckNew').focus();
+    $('#deckNew').value = '';
+    setDeck(name);
+    closeMenus();
+  });
 
   $('#clearSel').addEventListener('click', () => {
     selected.clear();
@@ -295,7 +343,7 @@ export function init() {
   $('#toAnki').addEventListener('click', (e) => {
     const c = cards();
     if (!c) return;
-    closeMenu();
+    closeMenus();
     busy(e.currentTarget, async () => {
       try {
         const n = await invoke('export_anki_connect', { cards: c, withAudio: $('#withAudio').checked });
@@ -316,7 +364,7 @@ export function init() {
   $('#toApkg').addEventListener('click', (e) => {
     const c = cards();
     if (!c) return;
-    closeMenu();
+    closeMenus();
     busy(e.currentTarget, async () => {
       const path = await dialog.save({ defaultPath: 'japones.apkg', filters: [{ name: 'Anki', extensions: ['apkg'] }] });
       if (!path) return;
@@ -328,7 +376,7 @@ export function init() {
   $('#toPdf').addEventListener('click', (e) => {
     const c = cards();
     if (!c) return;
-    closeMenu();
+    closeMenus();
     busy(e.currentTarget, async () => {
       const words = [...new Set(c.map((x) => x.word))];
       const path = await dialog.save({ defaultPath: words.join('_') + '.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
@@ -342,13 +390,15 @@ export function init() {
     const c = cards();
     if (!c) return;
     const deck = $('#deckName').value.trim();
-    if (!deck) return $('#deckName').focus();
+    if (!deck) return toggleMenu('#deckBtn', '#deckMenu');
     busy(e.currentTarget, async () => {
       const n = await invoke('add_to_deck', { deck, cards: c });
       toast(`${n} de ${c.length} cards adicionados a ${deck}${n < c.length ? ' (os outros já estavam no deck)' : ''}.`);
       try {
         localStorage.setItem('lastDeck', deck);
       } catch {}
+      selected.clear(); // done: the bar goes away
+      renderSelected();
       renderDecks();
     });
   });

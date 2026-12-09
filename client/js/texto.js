@@ -63,7 +63,7 @@ function translateLine(btn) {
       if (needsAiSetup(err)) openQuickSetup('ia');
       else toast('IA: ' + err, true);
     }
-  });
+  }, 'Traduzindo…');
 }
 
 function copyLine(btn) {
