@@ -7,6 +7,8 @@ import { icon } from './icons.js';
 import { colorStore } from './config.js';
 import { openPalette } from './palette.js';
 import { needsAiSetup } from './ia.js';
+import { cardOf } from './text-cards.js';
+import { openSend } from './send.js';
 
 /** Lines on screen; each gets `vocab` and `translation` once opened / translated. */
 let lines = [];
@@ -114,6 +116,19 @@ export function init() {
   });
 
   $('#hideRt').addEventListener('change', (e) => $('#textOut').classList.toggle('hide-rt', e.target.checked));
+
+  // Every line becomes a card: the same "Enviar" window as the Frases tab.
+  $('#sendText').addEventListener('click', (e) =>
+    busy(e.currentTarget, async () => {
+      const texts = $('#text').value.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (!texts.length) return toast('Digite um texto.', true);
+      // Keep what a line already has (vocabulary, translation) if its text didn't change.
+      const known = new Map(lines.map((l) => [l.text, l]));
+      const all = texts.map((text) => known.get(text) ?? { text });
+      await Promise.all(all.filter((l) => !l.vocab).map(async (l) => (l.vocab = await invoke('vocabulary', { text: l.text }))));
+      openSend(all.map(cardOf), () => {});
+    }),
+  );
 
   $('#textPdf').addEventListener('click', (e) => {
     const text = $('#text').value.trim();
