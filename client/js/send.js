@@ -8,10 +8,14 @@ import { openSection } from './config.js';
 import { renderDecks } from './estudar.js';
 import { deckChoices } from './decks.js';
 import { texts } from './anki-view.js';
-import { destinations, needsDeck, resultText } from './send-rules.js';
+import { destinations, needsDeck, resultText, chosenCards, chooseHint } from './send-rules.js';
 
 const say = texts(isAndroid);
 let cards = [];
+let all = []; // every sentence offered, when the person may untick some
+let ticks = [];
+let chooser = false;
+let where = 'destinations';
 let finished = () => {};
 
 const lastDeck = () => {
@@ -32,8 +36,29 @@ function step(title, hint, { back, grid = true, options = true } = {}) {
 
 const sentences = () => `${cards.length} ${cards.length === 1 ? 'frase' : 'frases'}`;
 
+function refreshChoose() {
+  const n = ticks.filter(Boolean).length;
+  $('#sendHint').textContent = chooseHint(n, all.length);
+  const go = $('#sendBody [data-go]');
+  go.disabled = !n;
+  go.querySelector('span').textContent = n ? `Continuar (${n})` : 'Continuar';
+  $('#sendBody [data-all]').textContent = n === all.length ? 'Desmarcar todas' : 'Marcar todas';
+}
+
+/** The list of sentences, all ticked, before the destination. */
+function showChoose() {
+  where = 'choose';
+  step('Quais frases enviar?', '', { grid: false, options: false });
+  $('#sendBody').innerHTML = `<div class="send-lines">${all
+    .map((c, i) => `<label class="send-line"><input type="checkbox" data-line="${i}"${ticks[i] ? ' checked' : ''}><span class="jp">${escapeHtml(c.sentence)}</span></label>`)
+    .join('')}</div>
+    <div class="row"><button type="button" class="secondary" data-all></button><button type="button" data-go><span></span></button></div>`;
+  refreshChoose();
+}
+
 function showDestinations() {
-  step('Enviar para…', sentences());
+  where = 'destinations';
+  step('Enviar para…', sentences(), { back: chooser });
   $('#sendBody').innerHTML = destinations(isAndroid)
     .map((d) => `<button type="button" class="send-card" data-dest="${d.id}">${icon(d.icon, 22)}<b>${escapeHtml(d.name)}</b><small>${escapeHtml(d.about)}</small></button>`)
     .join('');
@@ -47,6 +72,7 @@ async function decksOf(dest) {
 
 async function showDecks(dest) {
   const name = destinations(isAndroid).find((d) => d.id === dest).name;
+  where = 'decks';
   step(`Deck: ${name}`, 'Toque no deck que vai receber as frases.', { back: true });
   $('#sendBody').innerHTML = '<p class="hint">Carregando os decks…</p>';
   let decks;
@@ -120,20 +146,35 @@ function send(deck, button) {
   });
 }
 
-export function openSend(selected, done) {
+/** `choose`: first a list with every sentence ticked, to untick the ones to leave out. */
+export function openSend(selected, done, { choose = false } = {}) {
+  all = selected;
   cards = selected;
+  ticks = selected.map(() => true);
+  chooser = choose;
   finished = done;
-  showDestinations();
+  if (choose) showChoose();
+  else showDestinations();
   $('#send').classList.remove('hidden');
 }
 
 export function init() {
   $('#sendClose').addEventListener('click', close);
-  $('#sendBack').addEventListener('click', showDestinations);
+  $('#sendBack').addEventListener('click', () => (where === 'decks' ? showDestinations() : showChoose()));
   document.addEventListener('keydown', (e) => e.key === 'Escape' && close());
   $('#sendBody').addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (!t) return;
+    if ('all' in t.dataset) {
+      const every = ticks.every(Boolean);
+      ticks = ticks.map(() => !every);
+      document.querySelectorAll('#sendBody [data-line]').forEach((box) => (box.checked = !every));
+      return refreshChoose();
+    }
+    if ('go' in t.dataset) {
+      cards = chosenCards(all, ticks);
+      return showDestinations();
+    }
     if (t.dataset.dest) {
       destination = t.dataset.dest;
       return needsDeck(destination) ? showDecks(destination) : busy(t, () => toFile(destination));
@@ -164,6 +205,11 @@ export function init() {
       close();
       finished();
     }
+  });
+  $('#sendBody').addEventListener('change', (e) => {
+    if (!('line' in e.target.dataset)) return;
+    ticks[Number(e.target.dataset.line)] = e.target.checked;
+    refreshChoose();
   });
   $('#sendBody').addEventListener('submit', (e) => {
     e.preventDefault();

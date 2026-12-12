@@ -247,7 +247,7 @@ ruby rt { font-size: .5em; color: var(--muted); }
 .palette .reset { align-self: start; font-size: 12.5px; min-height: 0; }
 
 /* Selection bar, pinned to the bottom while something is selected. */
-.has-sel main { padding-bottom: 96px; }
+main:has(.panel.has-sel) { padding-bottom: 96px; }
 .sel-bar {
   position: fixed; left: calc(var(--nav-w) + 16px); right: 16px; bottom: 16px; z-index: 6;
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
@@ -269,6 +269,9 @@ button.send-card.last { border-color: var(--accent); background: var(--accent-so
 button.send-card.new { border-style: dashed; }
 .send-new { grid-column: 1 / -1; display: flex; gap: 8px; }
 .send-new input { flex: 1; min-width: 0; }
+.send-lines { display: flex; flex-direction: column; gap: 6px; max-height: 45vh; overflow-y: auto; margin: 10px 0 14px; }
+.send-line { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; text-align: left; font-size: 16px; font-weight: 400; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.send-line input { margin-top: 5px; flex-shrink: 0; }
 .send-options { border-top: 1px solid var(--border); padding-top: 6px; }
 .send-options small { display: block; }
 
@@ -280,6 +283,7 @@ button.send-card.new { border-style: dashed; }
 .text-out p { margin: 0 0 .6em; display: flex; gap: 8px; align-items: baseline; }
 .text-out p button { flex: none; font-family: var(--ui); }
 .text-out .t-line p { margin: 0; }
+.t-line.on { box-shadow: -3px 0 0 var(--ring); }
 .text-out .details { margin-left: auto; align-self: center; font-size: 13px; }
 .text-out .vocab { font-family: var(--ui); font-size: 14px; line-height: 1.5; margin: 4px 0 12px; }
 .text-out .v-grid .jp { font-size: 17px; }
@@ -485,8 +489,8 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .v-grid { grid-template-columns: auto 1fr; }
   .v-gloss { grid-column: 1 / -1; padding-bottom: 4px; }
   .sel-bar { left: 8px; right: 8px; bottom: calc(var(--nav-h) + 8px + var(--sa-bottom)); flex-wrap: wrap; gap: 8px; }
-  .has-sel main { padding-bottom: calc(var(--nav-h) + 150px + var(--sa-bottom)); }
-  .has-sel .toast { bottom: calc(var(--nav-h) + 140px + var(--sa-bottom)); }
+  main:has(.panel.has-sel) { padding-bottom: calc(var(--nav-h) + 150px + var(--sa-bottom)); }
+  body:has(.panel.has-sel) .toast { bottom: calc(var(--nav-h) + 140px + var(--sa-bottom)); }
   .ex .sentence { font-size: calc(var(--jp-size) - 2px); }
   .text-out { padding: 12px; font-size: calc(var(--jp-size) - 2px); }
   .settings label.inline { align-items: flex-start; }

@@ -6,7 +6,7 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 ## [Não lançado]
 
 - **Nova janela “Enviar”** nas frases selecionadas: primeiro o destino (**Neste app**, **Anki**/**AnkiDroid**, arquivo **.apkg** ou **PDF**), depois o deck, mostrado em cartões, com **Novo deck** para criar outro. Depois de enviar ao Anki, dá para tocar em **Sincronizar com o AnkiWeb**.
-- **Aba Texto**: o botão **Enviar frases** manda cada linha do texto, como um card, para a mesma janela de envio. A palavra do card é a primeira palavra de conteúdo da linha (não uma partícula), e a tradução vai junto se você já tiver usado **Traduzir com IA**.
+- **Aba Texto**: cada linha tem um **+** (como nas Frases) e uma barra com **Enviar** para mandar só as escolhidas. O botão **Enviar frases** abre uma lista com todas as linhas marcadas, para desmarcar as que não quiser. A palavra do card é a primeira palavra de conteúdo da linha (não uma partícula), e a tradução vai junto se você já tiver usado **Traduzir com IA**.
 - **No Android, enviar direto ao AnkiDroid** (antes só dava para salvar o `.apkg`): o app cria o tipo de nota “Japones App” e o deck se faltarem, não repete uma frase que já está lá e leva o áudio junto, se você ligar **Incluir áudio**.
 ## [0.3.0]
 

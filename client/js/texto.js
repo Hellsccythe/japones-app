@@ -12,6 +12,36 @@ import { openSend } from './send.js';
 
 /** Lines on screen; each gets `vocab` and `translation` once opened / translated. */
 let lines = [];
+/** Lines picked with the + button, by their text. */
+const picked = new Set();
+
+function renderPicked() {
+  const n = picked.size;
+  $('#textSelCount').textContent = n;
+  $('#textSelLabel').textContent = n === 1 ? 'selecionada' : 'selecionadas';
+  $('#textSelBar').classList.toggle('hidden', !n);
+  $('#tab-texto').classList.toggle('has-sel', n > 0);
+  document.querySelectorAll('#textOut .t-line').forEach((row) => {
+    const on = picked.has(lines[row.dataset.i].text);
+    row.classList.toggle('on', on);
+    const pick = row.querySelector('.pick');
+    pick.classList.toggle('on', on);
+    pick.setAttribute('aria-pressed', String(on));
+    pick.innerHTML = icon(on ? 'check' : 'plus');
+    pick.title = on ? 'Tirar da seleção' : 'Selecionar';
+    pick.setAttribute('aria-label', pick.title);
+  });
+}
+
+/** Cards for the lines `texts`, reusing what a line already has (vocabulary, translation). */
+async function cardsFor(texts) {
+  const known = new Map(lines.map((l) => [l.text, l]));
+  const wanted = texts.map((text) => known.get(text) ?? { text });
+  await Promise.all(wanted.filter((l) => !l.vocab).map(async (l) => (l.vocab = await invoke('vocabulary', { text: l.text }))));
+  return wanted.map(cardOf);
+}
+
+const textLines = () => $('#text').value.split('\n').map((l) => l.trim()).filter(Boolean);
 
 /** Breakdown of one line: translation, vocabulary, actions and the color legend. */
 function detailsHtml(line) {
@@ -88,11 +118,13 @@ export function init() {
             <p><button type="button" class="btn-icon play" title="Ouvir" aria-label="Ouvir">${icon('volume')}</button><span>${
               f.tokens?.length ? tokensHtml(f.tokens) : f.html
             }</span>
-            <button type="button" class="pill details" aria-expanded="false">${icon('chevron-down')}<span>Detalhes</span></button></p>
+            <button type="button" class="pill details" aria-expanded="false">${icon('chevron-down')}<span>Detalhes</span></button>
+            <button type="button" class="btn-icon pick" title="Selecionar" aria-label="Selecionar" aria-pressed="false">${icon('plus')}</button></p>
             <div class="vocab hidden"></div>
           </div>`,
         )
         .join('');
+      renderPicked();
     }),
   );
 
@@ -104,6 +136,11 @@ export function init() {
       return ensureReady('voz').then((ok) => ok && play(text, b));
     }
     if (b.classList.contains('details')) return toggleDetails(b);
+    if (b.classList.contains('pick')) {
+      const text = lineOf(b).text;
+      if (!picked.delete(text)) picked.add(text);
+      return renderPicked();
+    }
     if (b.classList.contains('translate')) return translateLine(b);
     if (b.classList.contains('copy')) return copyLine(b);
     if (b.dataset.class) return openPalette(b, b.dataset.class, colorStore);
@@ -117,18 +154,28 @@ export function init() {
 
   $('#hideRt').addEventListener('change', (e) => $('#textOut').classList.toggle('hide-rt', e.target.checked));
 
-  // Every line becomes a card: the same "Enviar" window as the Frases tab.
+  // The same "Enviar" window as the Frases tab. The button offers every line,
+  // all ticked; the + on a line (and the bar) sends just the picked ones.
   $('#sendText').addEventListener('click', (e) =>
     busy(e.currentTarget, async () => {
-      const texts = $('#text').value.split('\n').map((l) => l.trim()).filter(Boolean);
+      const texts = textLines();
       if (!texts.length) return toast('Digite um texto.', true);
-      // Keep what a line already has (vocabulary, translation) if its text didn't change.
-      const known = new Map(lines.map((l) => [l.text, l]));
-      const all = texts.map((text) => known.get(text) ?? { text });
-      await Promise.all(all.filter((l) => !l.vocab).map(async (l) => (l.vocab = await invoke('vocabulary', { text: l.text }))));
-      openSend(all.map(cardOf), () => {});
+      openSend(await cardsFor(texts), () => {}, { choose: true });
     }),
   );
+  $('#textSendBtn').addEventListener('click', (e) =>
+    busy(e.currentTarget, async () => {
+      const cards = await cardsFor([...picked]);
+      openSend(cards, () => {
+        picked.clear(); // done: the bar goes away
+        renderPicked();
+      });
+    }),
+  );
+  $('#textClearSel').addEventListener('click', () => {
+    picked.clear();
+    renderPicked();
+  });
 
   $('#textPdf').addEventListener('click', (e) => {
     const text = $('#text').value.trim();

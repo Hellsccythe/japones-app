@@ -23,7 +23,7 @@ function renderSelected() {
   $('#selCount').textContent = n;
   $('#selLabel').textContent = n === 1 ? 'selecionada' : 'selecionadas';
   $('#selBar').classList.toggle('hidden', !n);
-  document.body.classList.toggle('has-sel', n > 0);
+  $('#tab-frases').classList.toggle('has-sel', n > 0);
   document.querySelectorAll('.ex').forEach((el) => {
     const on = selected.has(shown[el.dataset.i].japanese);
     el.classList.toggle('on', on);

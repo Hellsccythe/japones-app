@@ -21,3 +21,12 @@ export function resultText(destination, added, total, deck, android) {
   const restApp = added < total && destination === 'app' ? ' (os outros já estavam no deck)' : '';
   return `${added} de ${total} cards adicionados a ${deck}, ${where}${rest}${restApp}.`;
 }
+
+/** The cards whose box is ticked in the list. */
+export const chosenCards = (cards, ticks) => cards.filter((_, i) => ticks[i]);
+
+export function chooseHint(ticked, total) {
+  if (!ticked) return 'Nenhuma frase marcada.';
+  if (total === 1) return 'A frase está marcada.';
+  return ticked === total ? `Todas as ${total} frases estão marcadas. Desmarque as que não quiser.` : `${ticked} de ${total} frases marcadas.`;
+}
