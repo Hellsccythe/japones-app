@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.1]
+
 - **Ícone novo**: um あ claro sobre vermelho, no lugar do ícone padrão do Tauri. No Android é um ícone adaptável, que segue o formato do seu celular.
 
 ## [0.4.0]
