@@ -66,12 +66,12 @@ async function toggleDetails(btn) {
   const line = lineOf(btn);
   const box = row.querySelector('.vocab');
   const open = box.classList.contains('hidden');
-  if (open && !line.vocab) {
-    await busy(btn, async () => {
-      line.vocab = await invoke('vocabulary', { text: line.text });
-      box.innerHTML = detailsHtml(line);
-    });
+  if (open) {
+    // The vocabulary may already be there (fetched to send the line), but the
+    // panel is drawn here, on opening.
+    if (!line.vocab) await busy(btn, async () => (line.vocab = await invoke('vocabulary', { text: line.text })));
     if (!line.vocab) return;
+    box.innerHTML = detailsHtml(line);
   }
   box.classList.toggle('hidden', !open);
   btn.classList.toggle('on', open);

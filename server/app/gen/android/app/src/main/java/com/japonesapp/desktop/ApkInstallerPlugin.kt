@@ -17,6 +17,7 @@ import java.io.File
 @InvokeArg
 class InstallArgs {
   lateinit var path: String
+  var ask: Boolean = true
 }
 
 /**
@@ -35,8 +36,10 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
       try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
           // Asked once: "allow this app to install updates".
-          val page = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
-          activity.startActivity(page)
+          if (args.ask) {
+            val page = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
+            activity.startActivity(page)
+          }
           reply(invoke, "permission")
         } else {
           val apk = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(args.path))

@@ -586,7 +586,7 @@ impl Engine {
         }
         let ort = self.ort_lib().context("Voz embutida não disponível nesta plataforma; use o VOICEVOX (HTTP)")?;
         if !self.voice_core_installed() {
-            bail!("Instale uma voz em Configurações → Áudio");
+            bail!("Instale uma voz em Configurações › Voz");
         }
         let (dict, packs) = (self.dict_dir(), self.packs_dir());
         let t = Arc::new(tokio::task::spawn_blocking(move || EmbeddedTts::load(&ort, &dict, &packs)).await??);

@@ -82,8 +82,10 @@ a { color: var(--accent); }
   --sa-bottom: env(safe-area-inset-bottom, 0px); --sa-left: env(safe-area-inset-left, 0px);
 }
 .sidebar {
-  position: fixed; top: 0; bottom: 0; left: 0; width: var(--nav-w); z-index: 5;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px;
+  position: fixed; top: 0; bottom: 0; left: 0; width: calc(var(--nav-w) + var(--sa-left)); z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  /* A phone on its side gets this layout: keep clear of the status bar and the notch. */
+  padding: calc(14px + var(--sa-top)) 8px calc(14px + var(--sa-bottom)) calc(8px + var(--sa-left));
   background: var(--sidebar); border-right: 1px solid var(--border);
 }
 .sidebar .logo { font-size: 22px; color: var(--accent); margin-bottom: 14px; }
@@ -165,7 +167,8 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; color: var(-
 .tag.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 
 /* ---------- layout ---------- */
-main { padding: 24px 28px; margin-left: var(--nav-w); }
+main { padding: calc(24px + var(--sa-top)) calc(28px + var(--sa-right)) calc(24px + var(--sa-bottom)) 28px; margin-left: calc(var(--nav-w) + var(--sa-left)); }
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--sa-top); background: var(--bg); z-index: 4; pointer-events: none; }
 .panel { display: none; }
 .panel.active { display: block; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
@@ -292,7 +295,7 @@ button.send-card.new { border-style: dashed; }
 
 /* ---------- settings: section list + one section ---------- */
 .cfg { display: grid; grid-template-columns: 220px minmax(0, 680px); gap: 24px; align-items: start; }
-.cfg-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 24px; }
+.cfg-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(24px + var(--sa-top)); }
 .cfg-nav h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px 10px; }
 .cfg-nav button { justify-content: flex-start; gap: 10px; background: none; border: none; color: var(--muted); padding: 9px 10px; border-radius: 10px; font-weight: 500; }
 .cfg-nav button:hover:not(:disabled) { color: var(--text); background: var(--surface-2); filter: none; }
