@@ -82,8 +82,10 @@ a { color: var(--accent); }
   --sa-bottom: env(safe-area-inset-bottom, 0px); --sa-left: env(safe-area-inset-left, 0px);
 }
 .sidebar {
-  position: fixed; top: 0; bottom: 0; left: 0; width: var(--nav-w); z-index: 5;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px;
+  position: fixed; top: 0; bottom: 0; left: 0; width: calc(var(--nav-w) + var(--sa-left)); z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  /* A phone on its side gets this layout: keep clear of the status bar and the notch. */
+  padding: calc(14px + var(--sa-top)) 8px calc(14px + var(--sa-bottom)) calc(8px + var(--sa-left));
   background: var(--sidebar); border-right: 1px solid var(--border);
 }
 .sidebar .logo { font-size: 22px; color: var(--accent); margin-bottom: 14px; }
@@ -165,7 +167,8 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; color: var(-
 .tag.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 
 /* ---------- layout ---------- */
-main { padding: 24px 28px; margin-left: var(--nav-w); }
+main { padding: calc(24px + var(--sa-top)) calc(28px + var(--sa-right)) calc(24px + var(--sa-bottom)) 28px; margin-left: calc(var(--nav-w) + var(--sa-left)); }
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--sa-top); background: var(--bg); z-index: 4; pointer-events: none; }
 .panel { display: none; }
 .panel.active { display: block; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
@@ -247,7 +250,7 @@ ruby rt { font-size: .5em; color: var(--muted); }
 .palette .reset { align-self: start; font-size: 12.5px; min-height: 0; }
 
 /* Selection bar, pinned to the bottom while something is selected. */
-.has-sel main { padding-bottom: 96px; }
+main:has(.panel.has-sel) { padding-bottom: 96px; }
 .sel-bar {
   position: fixed; left: calc(var(--nav-w) + 16px); right: 16px; bottom: 16px; z-index: 6;
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
@@ -256,25 +259,24 @@ ruby rt { font-size: .5em; color: var(--muted); }
 }
 .sel-count { color: var(--muted); white-space: nowrap; }
 .sel-count strong { color: var(--text); font-variant-numeric: tabular-nums; }
-.deck-pick { flex: 1; min-width: 0; }
-#deckBtn { width: 100%; justify-content: flex-start; }
-#deckLabel { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#deckMenu { left: 0; right: 0; }
-#deckOptions { display: flex; flex-direction: column; gap: 2px; max-height: 40vh; overflow-y: auto; }
-#deckOptions button { justify-content: space-between; text-align: left; min-height: 40px; background: none; border: none; color: var(--text); padding: 8px 10px; font-weight: 400; overflow-wrap: anywhere; }
-#deckOptions button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
-#newDeck { display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
-#newDeck input { flex: 1; min-width: 0; }
-.menu-wrap { position: relative; }
-.menu {
-  position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 230px; z-index: 7;
-  display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
-}
-.menu > button { justify-content: flex-start; background: none; border: none; color: var(--text); padding: 8px 10px; font-weight: 400; }
-.menu > button:hover:not(:disabled) { background: var(--surface-2); filter: none; }
-.menu .sw-row { padding: 6px 10px; font-weight: 400; }
-.menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
+.sel-count { flex: 1; }
+/* The send window: destinations and decks as cards. */
+.send-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.send-plain { margin: 10px 0 14px; }
+button.send-card { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; min-height: 84px; padding: 14px; text-align: left; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
+button.send-card:hover:not(:disabled) { border-color: var(--accent); filter: none; }
+button.send-card b { font-weight: 600; overflow-wrap: anywhere; }
+button.send-card small { color: var(--muted); font-weight: 400; font-size: 12px; }
+button.send-card .ic { color: var(--accent); }
+button.send-card.last { border-color: var(--accent); background: var(--accent-soft); }
+button.send-card.new { border-style: dashed; }
+.send-new { grid-column: 1 / -1; display: flex; gap: 8px; }
+.send-new input { flex: 1; min-width: 0; }
+.send-lines { display: flex; flex-direction: column; gap: 6px; max-height: 45vh; overflow-y: auto; margin: 10px 0 14px; }
+.send-line { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; text-align: left; font-size: 16px; font-weight: 400; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.send-line input { margin-top: 5px; flex-shrink: 0; }
+.send-options { border-top: 1px solid var(--border); padding-top: 6px; }
+.send-options small { display: block; }
 
 .sw-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; font-size: 13px; }
 .texto { max-width: 860px; }
@@ -284,6 +286,7 @@ ruby rt { font-size: .5em; color: var(--muted); }
 .text-out p { margin: 0 0 .6em; display: flex; gap: 8px; align-items: baseline; }
 .text-out p button { flex: none; font-family: var(--ui); }
 .text-out .t-line p { margin: 0; }
+.t-line.on { box-shadow: -3px 0 0 var(--ring); }
 .text-out .details { margin-left: auto; align-self: center; font-size: 13px; }
 .text-out .vocab { font-family: var(--ui); font-size: 14px; line-height: 1.5; margin: 4px 0 12px; }
 .text-out .v-grid .jp { font-size: 17px; }
@@ -292,7 +295,7 @@ ruby rt { font-size: .5em; color: var(--muted); }
 
 /* ---------- settings: section list + one section ---------- */
 .cfg { display: grid; grid-template-columns: 220px minmax(0, 680px); gap: 24px; align-items: start; }
-.cfg-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 24px; }
+.cfg-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(24px + var(--sa-top)); }
 .cfg-nav h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px 10px; }
 .cfg-nav button { justify-content: flex-start; gap: 10px; background: none; border: none; color: var(--muted); padding: 9px 10px; border-radius: 10px; font-weight: 500; }
 .cfg-nav button:hover:not(:disabled) { color: var(--text); background: var(--surface-2); filter: none; }
@@ -489,11 +492,8 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .v-grid { grid-template-columns: auto 1fr; }
   .v-gloss { grid-column: 1 / -1; padding-bottom: 4px; }
   .sel-bar { left: 8px; right: 8px; bottom: calc(var(--nav-h) + 8px + var(--sa-bottom)); flex-wrap: wrap; gap: 8px; }
-  .sel-bar .deck-pick { flex-basis: 100%; order: 3; }
-  .sel-count { flex: 1; }
-  .sel-bar #toDeck { flex: 1; }
-  .has-sel main { padding-bottom: calc(var(--nav-h) + 150px + var(--sa-bottom)); }
-  .has-sel .toast { bottom: calc(var(--nav-h) + 140px + var(--sa-bottom)); }
+  main:has(.panel.has-sel) { padding-bottom: calc(var(--nav-h) + 150px + var(--sa-bottom)); }
+  body:has(.panel.has-sel) .toast { bottom: calc(var(--nav-h) + 140px + var(--sa-bottom)); }
   .ex .sentence { font-size: calc(var(--jp-size) - 2px); }
   .text-out { padding: 12px; font-size: calc(var(--jp-size) - 2px); }
   .settings label.inline { align-items: flex-start; }

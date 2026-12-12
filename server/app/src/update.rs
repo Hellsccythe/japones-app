@@ -33,7 +33,7 @@ mod platform {
         Ok(find(app).await?.map(|u| Available { version: u.version.clone(), notes: u.body.clone().unwrap_or_default() }))
     }
 
-    pub async fn install(app: &AppHandle) -> Result<String, String> {
+    pub async fn install(app: &AppHandle, _ask: bool) -> Result<String, String> {
         let update = find(app).await?.ok_or("não há atualização")?;
         // The signature is checked before anything runs.
         update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
@@ -78,8 +78,9 @@ mod platform {
     }
 
     /// "installing" (Android's installer is on screen) or "permission" (the
-    /// person must first allow this app to install, then tap again).
-    pub async fn install(app: &AppHandle) -> Result<String, String> {
+    /// person must first allow this app to install). `ask`: open Android's
+    /// page for that permission; without it, only report that it is missing.
+    pub async fn install(app: &AppHandle, ask: bool) -> Result<String, String> {
         let found = find(app).await?.ok_or("não há atualização")?;
         let apk = found.apk.ok_or("a versão nova não tem APK")?;
         let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
@@ -88,7 +89,7 @@ mod platform {
         let reply: Value = app
             .state::<Installer>()
             .0
-            .run_mobile_plugin_async("install", json!({"path": dest}))
+            .run_mobile_plugin_async("install", json!({"path": dest, "ask": ask}))
             .await
             .map_err(|e| e.to_string())?;
         Ok(reply["status"].as_str().unwrap_or_default().to_string())
@@ -106,6 +107,6 @@ pub async fn update_check(app: tauri::AppHandle) -> Result<Option<Available>, St
 }
 
 #[tauri::command]
-pub async fn update_install(app: tauri::AppHandle) -> Result<String, String> {
-    platform::install(&app).await
+pub async fn update_install(app: tauri::AppHandle, ask: Option<bool>) -> Result<String, String> {
+    platform::install(&app, ask.unwrap_or(true)).await
 }

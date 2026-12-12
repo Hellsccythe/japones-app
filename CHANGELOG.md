@@ -5,6 +5,15 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.0]
+
+- **Nova janela “Enviar”** nas frases selecionadas: primeiro o destino (**Neste app**, **Anki**/**AnkiDroid**, arquivo **.apkg** ou **PDF**), depois o deck, mostrado em cartões, com **Novo deck** para criar outro. Depois de enviar ao Anki, dá para tocar em **Sincronizar com o AnkiWeb**.
+- **Aba Texto**: cada linha tem um **+** (como nas Frases) e uma barra com **Enviar** para mandar só as escolhidas. O botão **Enviar frases** abre uma lista com todas as linhas marcadas, para desmarcar as que não quiser. A palavra do card é a primeira palavra de conteúdo da linha (não uma partícula), e a tradução vai junto se você já tiver usado **Traduzir com IA**.
+- **No Android, enviar direto ao AnkiDroid** (antes só dava para salvar o `.apkg`): o app cria o tipo de nota “Japones App” e o deck se faltarem, não repete uma frase que já está lá e leva o áudio junto, se você ligar **Incluir áudio**.
+- **Atualização**: no celular, depois de permitir que o app instale atualizações, ao voltar ao app a instalação continua sozinha (antes era preciso tocar em Atualizar de novo). O app também procura versão nova quando volta para a frente, a cada 6 horas, e não só ao abrir. A instalação sempre pede a sua confirmação.
+- **Celular deitado**: o menu lateral e o título não ficam mais embaixo da barra de status e do notch.
+- Textos corrigidos: o aviso de voz agora aponta para Configurações › Voz, e a seção Anki explica que no celular as frases vão direto para o AnkiDroid.
+
 ## [0.3.0]
 
 Primeira versão com APK para Android. A partir desta, o app avisa quando há versão nova e se atualiza com um toque; para chegar nela, instale à mão uma última vez.

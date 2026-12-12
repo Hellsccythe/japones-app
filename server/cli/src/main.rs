@@ -291,7 +291,8 @@ async fn main() -> Result<()> {
                     println!("{} cards salvos em {}", cards.len(), path.display());
                 }
                 None => {
-                    let added = engine.export_anki_connect(&cards, audio).await?;
+                    let deck = engine.settings().deck;
+                    let added = engine.export_anki_connect(&deck, &cards, audio).await?;
                     println!("{added} de {} cards adicionados ao Anki.", cards.len());
                 }
             }

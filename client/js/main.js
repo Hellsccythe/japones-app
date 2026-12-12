@@ -11,6 +11,7 @@ import * as config from './config.js';
 import * as setup from './setup.js';
 import * as insets from './insets.js';
 import * as home from './home.js';
+import * as send from './send.js';
 import * as update from './update.js';
 import { askStyle } from './style-picker.js';
 
@@ -35,7 +36,7 @@ document.addEventListener('click', (e) => {
   window.__TAURI__.opener.openUrl(a.href).catch((err) => toast(String(err), true));
 });
 
-for (const m of [frases, estudar, estudarAnki, texto, config, setup, home, update]) m.init();
+for (const m of [frases, estudar, estudarAnki, texto, config, setup, home, update, send]) m.init();
 
 $('#statusDot').addEventListener('click', (e) => config.openSection(e.currentTarget.dataset.section || 'sobre'));
 

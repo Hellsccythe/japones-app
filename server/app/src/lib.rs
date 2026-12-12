@@ -166,9 +166,18 @@ fn copy_to(app: &tauri::AppHandle, from: &Path, to: &FilePath) -> anyhow::Result
     Ok(())
 }
 
+/// Sends cards to a deck of the Anki on this device: the running Anki on the
+/// PC, AnkiDroid on the phone. Returns how many were added.
 #[tauri::command]
-async fn export_anki_connect(engine: State<'_, Engine>, cards: Vec<CardInput>, with_audio: bool) -> CmdResult<usize> {
-    engine.export_anki_connect(&cards, with_audio).await.map_err(|e| engine::error_text(&e))
+async fn send_to_anki(app: tauri::AppHandle, engine: State<'_, Engine>, deck: String, cards: Vec<CardInput>, with_audio: bool) -> CmdResult<usize> {
+    #[cfg(target_os = "android")]
+    let sent = engine.send_to_ankidroid(app.state::<ankidroid::Droid>().inner(), &deck, &cards, with_audio).await;
+    #[cfg(not(target_os = "android"))]
+    let sent = {
+        let _ = &app;
+        engine.export_anki_connect(&deck, &cards, with_audio).await
+    };
+    sent.map_err(|e| engine::error_text(&e))
 }
 
 #[tauri::command]
@@ -455,7 +464,7 @@ pub fn run() {
             generated_examples,
             speak,
             speakers,
-            export_anki_connect,
+            send_to_anki,
             anki_test,
             anki_decks,
             anki_review_start,

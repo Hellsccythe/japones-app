@@ -1,7 +1,6 @@
 // "Estudar" tab: decks, deck options, backup and the review session.
 
 import { $, invoke, dialog, toast, busy, escapeHtml, play, stopAudio } from './api.js';
-import { fillDeckName, setDeckList } from './frases.js';
 import { tokensHtml } from './render.js';
 import { icon } from './icons.js';
 import { rowLook, summaryHtml } from './deck-look.js';
@@ -45,8 +44,6 @@ export async function renderDecks() {
       )
       .join('') || '<tr><td colspan="5" class="empty">Nenhum deck ainda. Adicione frases em “Frases” ou importe um .apkg.</td></tr>';
   $('#deckSummary').innerHTML = summaryHtml(decks.map((d) => ({ name: d.name, new: d.counts.new, learn: d.counts.learning, review: d.counts.review })));
-  setDeckList(decks.map((d) => d.name));
-  fillDeckName();
 }
 
 function openDeckEdit(deck) {

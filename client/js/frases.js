@@ -1,23 +1,20 @@
 // "Frases" tab: search, sentence cards with the vocabulary breakdown, selection bar and export.
 
-import { $, invoke, dialog, toast, busy, escapeHtml, play } from './api.js';
-import { getLoaded, openSection, colorStore } from './config.js';
-import { ankiMessage } from './anki.js';
-import { renderDecks } from './estudar.js';
+import { $, invoke, toast, busy, escapeHtml, play } from './api.js';
+import { getLoaded, colorStore } from './config.js';
 import { icon } from './icons.js';
 import { tokensHtml, vocabHtml, legendHtml, copyText } from './render.js';
 import { openPalette } from './palette.js';
 import { needsAiSetup } from './ia.js';
 import { openQuickSetup, ensureReady } from './setup.js';
-import { deckChoices } from './decks.js';
 import { leaveHome } from './home.js';
+import { openSend } from './send.js';
 
 /** Selected cards, keyed by sentence so the same one isn't added twice. */
 const selected = new Map();
 /** Sentences on screen; each may carry `vocab` once its details were opened. */
 let shown = [];
 let currentWord = '';
-let deckList = [];
 
 const exampleAt = (el) => shown[el.closest('.ex').dataset.i];
 
@@ -26,8 +23,7 @@ function renderSelected() {
   $('#selCount').textContent = n;
   $('#selLabel').textContent = n === 1 ? 'selecionada' : 'selecionadas';
   $('#selBar').classList.toggle('hidden', !n);
-  document.body.classList.toggle('has-sel', n > 0);
-  if (!n) closeMenus();
+  $('#tab-frases').classList.toggle('has-sel', n > 0);
   document.querySelectorAll('.ex').forEach((el) => {
     const on = selected.has(shown[el.dataset.i].japanese);
     el.classList.toggle('on', on);
@@ -196,59 +192,6 @@ function cards() {
   return [...selected.values()];
 }
 
-// ---------- deck choice and export menu ----------
-function setDeck(name) {
-  $('#deckName').value = name;
-  $('#deckLabel').textContent = name;
-  renderDeckOptions();
-}
-
-function renderDeckOptions() {
-  const current = $('#deckName').value;
-  $('#deckOptions').innerHTML = deckChoices(deckList, current)
-    .map(
-      (d) => `<button type="button" role="option" aria-selected="${d === current}" data-deck="${escapeHtml(d)}">
-        <span>${escapeHtml(d)}</span>${d === current ? icon('check', 16) : ''}</button>`,
-    )
-    .join('');
-}
-
-/** The decks that exist in the app, offered by the menu. */
-export function setDeckList(names) {
-  deckList = names;
-  renderDeckOptions();
-}
-
-/** The deck field's starting value: the last deck used, else the one in the settings. */
-export function fillDeckName() {
-  if ($('#deckName').value) return;
-  let last = '';
-  try {
-    last = localStorage.getItem('lastDeck') ?? '';
-  } catch {}
-  setDeck(last || getLoaded().deck || 'Japonês');
-}
-
-const MENUS = [
-  ['#exportBtn', '#exportMenu'],
-  ['#deckBtn', '#deckMenu'],
-];
-
-/** Closes every menu of the bar, except the one `keep` is inside of. */
-function closeMenus(keep) {
-  for (const [button, menu] of MENUS) {
-    if (keep && $(button).parentElement.contains(keep)) continue;
-    $(menu).classList.add('hidden');
-    $(button).setAttribute('aria-expanded', 'false');
-  }
-}
-
-function toggleMenu(button, menu) {
-  const open = $(menu).classList.contains('hidden');
-  $(menu).classList.toggle('hidden', !open);
-  $(button).setAttribute('aria-expanded', String(open));
-}
-
 /** How many sentences a search asks for, and whether the AI tops it up (Configurações). */
 const searchCount = () => Number(getLoaded().examples_count) || 5;
 const fillWithLlm = () => getLoaded().fill_with_llm ?? true;
@@ -317,92 +260,18 @@ export function init() {
     });
   });
 
-  for (const [button, menu] of MENUS) $(button).addEventListener('click', () => toggleMenu(button, menu));
-  // `composedPath` still holds the target if the click re-rendered the list.
-  document.addEventListener('click', (e) => closeMenus(e.composedPath()[0]));
-  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenus());
-
-  $('#deckOptions').addEventListener('click', (e) => {
-    const option = e.target.closest('[data-deck]');
-    if (!option) return;
-    setDeck(option.dataset.deck);
-    closeMenus();
-  });
-  $('#newDeck').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = $('#deckNew').value.trim();
-    if (!name) return $('#deckNew').focus();
-    $('#deckNew').value = '';
-    setDeck(name);
-    closeMenus();
-  });
-
   $('#clearSel').addEventListener('click', () => {
     selected.clear();
     renderSelected();
   });
 
-  $('#toAnki').addEventListener('click', (e) => {
+  $('#sendBtn').addEventListener('click', () => {
     const c = cards();
-    if (!c) return;
-    closeMenus();
-    busy(e.currentTarget, async () => {
-      try {
-        const n = await invoke('export_anki_connect', { cards: c, withAudio: $('#withAudio').checked });
-        toast(`${n} de ${c.length} cards adicionados ao Anki${n < c.length ? ' (os outros já existiam)' : ''}.`);
-      } catch (err) {
-        const m = ankiMessage(err);
-        const actions = m.help
-          ? [
-              { label: 'Ver como instalar', run: () => openSection('anki') },
-              { label: 'Salvar .apkg', run: () => $('#toApkg').click() },
-            ]
-          : [];
-        toast(m.text, true, actions);
-      }
-    });
-  });
-
-  $('#toApkg').addEventListener('click', (e) => {
-    const c = cards();
-    if (!c) return;
-    closeMenus();
-    busy(e.currentTarget, async () => {
-      const path = await dialog.save({ defaultPath: 'japones.apkg', filters: [{ name: 'Anki', extensions: ['apkg'] }] });
-      if (!path) return;
-      await invoke('export_apkg', { path, cards: c, withAudio: $('#withAudio').checked });
-      toast('Arquivo .apkg salvo. Importe no Anki em Arquivo › Importar.');
-    });
-  });
-
-  $('#toPdf').addEventListener('click', (e) => {
-    const c = cards();
-    if (!c) return;
-    closeMenus();
-    busy(e.currentTarget, async () => {
-      const words = [...new Set(c.map((x) => x.word))];
-      const path = await dialog.save({ defaultPath: words.join('_') + '.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
-      if (!path) return;
-      await invoke('export_pdf', { path, title: words.join('・'), cards: c, furigana: $('#pdfFurigana').checked });
-      toast('PDF salvo.');
-    });
-  });
-
-  $('#toDeck').addEventListener('click', (e) => {
-    const c = cards();
-    if (!c) return;
-    const deck = $('#deckName').value.trim();
-    if (!deck) return toggleMenu('#deckBtn', '#deckMenu');
-    busy(e.currentTarget, async () => {
-      const n = await invoke('add_to_deck', { deck, cards: c });
-      toast(`${n} de ${c.length} cards adicionados a ${deck}${n < c.length ? ' (os outros já estavam no deck)' : ''}.`);
-      try {
-        localStorage.setItem('lastDeck', deck);
-      } catch {}
-      selected.clear(); // done: the bar goes away
-      renderSelected();
-      renderDecks();
-    });
+    if (c)
+      openSend(c, () => {
+        selected.clear(); // done: the bar goes away
+        renderSelected();
+      });
   });
 
   renderSelected();
