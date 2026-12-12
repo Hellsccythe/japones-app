@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Ícone novo**: um あ claro sobre vermelho, no lugar do ícone padrão do Tauri. No Android é um ícone adaptável, que segue o formato do seu celular.
+
 ## [0.4.0]
 
 - **Nova janela “Enviar”** nas frases selecionadas: primeiro o destino (**Neste app**, **Anki**/**AnkiDroid**, arquivo **.apkg** ou **PDF**), depois o deck, mostrado em cartões, com **Novo deck** para criar outro. Depois de enviar ao Anki, dá para tocar em **Sincronizar com o AnkiWeb**.
