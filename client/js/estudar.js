@@ -102,7 +102,6 @@ async function nextCard() {
   const colored = studyCard.tokens?.length;
   if (colored) $('#cardSentence').innerHTML = tokensHtml(studyCard.tokens, { ruby: false });
   else $('#cardSentence').textContent = studyCard.sentence;
-  $('#cardWord').textContent = studyCard.word;
   $('#cardFurigana').innerHTML = colored ? tokensHtml(studyCard.tokens) : studyCard.furigana_html;
   $('#cardTranslation').textContent = studyCard.translation;
   $('#cardNote').textContent = studyCard.note;
@@ -234,6 +233,10 @@ export function init() {
 
   $('#leaveStudy').addEventListener('click', leaveStudy);
   $('#showAnswer').addEventListener('click', showAnswer);
+  // The whole card answers a tap, not just the text (easier while listening).
+  $('#card').addEventListener('click', (e) => {
+    if (!e.target.closest('button') && $('#rateRow').classList.contains('hidden')) showAnswer();
+  });
   $('#cardPlay').addEventListener('click', (e) => studyCard && play(studyCard.sentence, e.currentTarget));
   $('#autoPlay').addEventListener('change', (e) => {
     try {

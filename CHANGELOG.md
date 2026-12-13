@@ -5,6 +5,11 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Frente do card só com a frase**: a palavra pequena embaixo saiu do card, no app e no Anki/AnkiDroid. Os cards já enviados também mudam: o modelo "Japones App" é atualizado no próximo envio.
+- **Card inteiro tocável**: no estudo, tocar em qualquer parte do card mostra a resposta, não só no texto.
+- **Teclado no PC**: espaço mostra a resposta e, com ela aberta, marca **Bom**. Agora funciona também com cards do Anki, porque clicar no card não tira mais o foco do app.
+- **Aba Texto**: no celular, a frase usa a largura toda, e **Detalhes** e **+** ficam na linha de baixo.
+
 ## [0.4.2]
 
 - **Botão voltar do Android**: agora volta para a tela anterior em vez de fechar o app. Ele fecha uma coisa de cada vez (um passo da janela Enviar, a janela aberta, a seleção, o estudo, a seção dos Ajustes, os resultados da busca) e volta para a aba Frases. No fim, pergunta **Sair do Japonês App?** antes de fechar.
