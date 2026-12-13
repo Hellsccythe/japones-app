@@ -5,6 +5,13 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.2]
+
+- **Botão voltar do Android**: agora volta para a tela anterior em vez de fechar o app. Ele fecha uma coisa de cada vez (um passo da janela Enviar, a janela aberta, a seleção, o estudo, a seção dos Ajustes, os resultados da busca) e volta para a aba Frases. No fim, pergunta **Sair do Japonês App?** antes de fechar.
+- **Tela inicial com furigana**: a palavra do dia, o título 今日の言葉 e as palavras das listas mostram a leitura sobre os kanji.
+- **Título 今日の言葉 tocável**: abre os detalhes, com a tradução e a estrutura (cada palavra com leitura e significado), e os botões **Mais frases assim** e **Enviar** (para o app, Anki/AnkiDroid, .apkg ou PDF).
+- A palavra do dia mostra **Ver frases com esta palavra**, para ficar claro que dá para tocar nela.
+
 ## [0.4.1]
 
 - **Ícone novo**: um あ claro sobre vermelho, no lugar do ícone padrão do Tauri. No Android é um ícone adaptável, que segue o formato do seu celular.

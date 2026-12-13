@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tokensHtml, copyText, vocabHtml, legendHtml } from './render.js';
+import { tokensHtml, copyText, vocabHtml, legendHtml, wordRuby } from './render.js';
 
 test('tokensHtml colors by class and adds ruby', () => {
   const html = tokensHtml([
@@ -50,4 +50,10 @@ test('legendHtml has one clickable dot per class', () => {
 test('tokensHtml without ruby keeps the colors and drops the readings', () => {
   const html = tokensHtml([{ surface: '見学', class: 'noun', segments: [{ text: '見学', reading: 'けんがく' }] }], { ruby: false });
   assert.equal(html, '<span class="w w-noun">見学</span>');
+});
+
+test('a single word gets furigana without the word colors', () => {
+  const tokens = [{ surface: '食べる', class: 'verb', segments: [{ text: '食', reading: 'た' }, { text: 'べる' }] }];
+  assert.equal(wordRuby(tokens), '<ruby>食<rt>た</rt></ruby>べる');
+  assert.equal(wordRuby([{ surface: 'きれい', class: 'adjective' }]), 'きれい');
 });
