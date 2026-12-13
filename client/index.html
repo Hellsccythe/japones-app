@@ -88,6 +88,7 @@
         <div class="study-top">
           <button id="leaveStudy" class="link" data-icon="chevron-left">Decks</button>
           <strong id="studyDeck"></strong>
+          <button type="button" id="studyAdd" class="pill add-here" title="Adicionar cards a este deck" data-icon="plus">Adicionar</button>
           <span id="studyCounts" class="counts"></span>
           <label class="sw-inline" title="Tocar o áudio ao mostrar a resposta"><span class="switch"><input type="checkbox" id="autoPlay" checked><span></span></span> áudio automático</label>
         </div>
@@ -132,6 +133,7 @@
           <div class="study-top">
             <button type="button" id="ankiLeave" class="link" data-icon="chevron-left">Decks</button>
             <strong id="ankiDeckName"></strong>
+            <button type="button" id="ankiAdd" class="pill add-here" title="Adicionar cards a este deck" data-icon="plus">Adicionar</button>
           </div>
           <div id="ankiCard" class="card">
             <div id="ankiOurs">
@@ -512,6 +514,18 @@
       <div class="row head"><h2 id="quickTitle"></h2><span class="grow"></span>
         <button type="button" id="quickClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
       <div id="quickBody"></div>
+    </div>
+  </div>
+
+  <div id="addCards" class="overlay hidden" role="dialog" aria-labelledby="addCardsTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="addCardsTitle">Adicionar cards</h2><span class="grow"></span>
+        <button type="button" id="addCardsClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <p class="hint">No deck <strong id="addCardsDeck"></strong>. Uma frase por linha; a furigana e o vocabulário saem sozinhos.</p>
+      <label class="field">Frases em japonês<textarea id="addCardsText" rows="5" placeholder="猫が好きです。&#10;水を飲みます。"></textarea></label>
+      <label class="field">Tradução (opcional, uma por linha, na mesma ordem)<textarea id="addCardsTr" rows="4" placeholder="Gosto de gatos.&#10;Bebo água."></textarea></label>
+      <label id="addCardsAudioRow" class="sw-row"><span>Incluir áudio</span><span class="switch"><input type="checkbox" id="addCardsAudio"><span></span></span></label>
+      <div class="row"><span class="grow"></span><button type="button" id="addCardsGo">Adicionar</button></div>
     </div>
   </div>
 

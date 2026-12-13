@@ -1,5 +1,6 @@
 // "Estudar" tab: decks, deck options, backup and the review session.
 
+import { openAddCards } from './add-cards.js';
 import { $, invoke, dialog, toast, busy, escapeHtml, play, stopAudio } from './api.js';
 import { tokensHtml } from './render.js';
 import { icon } from './icons.js';
@@ -62,6 +63,13 @@ function startStudy(deck) {
   $('#deckView').classList.add('hidden');
   $('#studyView').classList.remove('hidden');
   nextCard();
+}
+
+/** After cards were added to the deck on screen: show one if the session had run out. */
+function refreshStudy() {
+  if (!studyDeck) return;
+  if (!studyCard) nextCard();
+  else renderStudyCounts().catch(() => {});
 }
 
 export function leaveStudy() {
@@ -233,6 +241,7 @@ export function init() {
 
   $('#leaveStudy').addEventListener('click', leaveStudy);
   $('#showAnswer').addEventListener('click', showAnswer);
+  $('#studyAdd').addEventListener('click', () => studyDeck && openAddCards(studyDeck.name, 'app', refreshStudy));
   // The whole card answers a tap, not just the text (easier while listening).
   $('#card').addEventListener('click', (e) => {
     if (!e.target.closest('button') && $('#rateRow').classList.contains('hidden')) showAnswer();
