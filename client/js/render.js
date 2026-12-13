@@ -59,3 +59,7 @@ export function legendHtml() {
       `<button type="button" class="legend-item" data-class="${c}" title="Trocar a cor" aria-label="Trocar a cor de ${CLASS_NAMES[c]}"><i class="dot-${c}"></i>${CLASS_NAMES[c]}</button>`,
   ).join('');
 }
+
+/** One word with furigana and nothing else (no word colors), e.g. on the home screen. */
+export const wordRuby = (tokens) =>
+  segmentsHtml((tokens ?? []).flatMap((t) => t.segments ?? [{ text: t.surface }]));

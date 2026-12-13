@@ -25,6 +25,12 @@ struct Furigana {
     tokens: Vec<Token>,
 }
 
+/// "Sair" in the exit question (Android's back button): closes the app's activity.
+#[tauri::command]
+fn exit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 #[tauri::command]
 fn status(engine: State<'_, Engine>) -> CmdResult<Status> {
     engine.status().map_err(err)
@@ -475,6 +481,7 @@ pub fn run() {
             anki_permission,
             update::update_check,
             update::update_install,
+            exit_app,
             export_apkg,
             export_pdf,
             export_text_pdf,
