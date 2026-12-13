@@ -376,11 +376,12 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .anki-decks td:last-child { width: 90px; }
 .anki-decks .deck-name { overflow-wrap: anywhere; }
 .anki-decks [data-permit] { display: block; margin-top: 12px; }
-#ankiFrame { width: 100%; height: 320px; border: none; border-radius: 8px; background: #fff; resize: vertical; }
+#ankiFrame { width: 100%; height: 320px; border: none; border-radius: 8px; background: #fff; pointer-events: none; }
 .study { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .study-top { display: flex; align-items: baseline; gap: 12px; }
 .counts { margin-left: auto; font-variant-numeric: tabular-nums; display: flex; gap: 10px; }
 .counts .cur { text-decoration: underline; font-weight: 700; }
+#card, #ankiCard { cursor: pointer; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 24px; text-align: center; min-height: 220px; }
 .study-top .link { gap: 4px; }
 .card .sentence { font-size: calc(var(--jp-size) + 7px); line-height: 2.2; }
@@ -496,6 +497,10 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   body:has(.panel.has-sel) .toast { bottom: calc(var(--nav-h) + 140px + var(--sa-bottom)); }
   .ex .sentence { font-size: calc(var(--jp-size) - 2px); }
   .text-out { padding: 12px; font-size: calc(var(--jp-size) - 2px); }
+  .text-out .t-line p { flex-wrap: wrap; }
+  .text-out .t-line p > span { flex: 1 1 calc(100% - 52px); min-width: 0; }
+  .text-out .t-line p > .details, .text-out .t-line p > .pick { line-height: 1.4; margin-top: -10px; }
+  .text-out .t-line { padding-bottom: 6px; border-bottom: 1px dashed var(--border); margin-bottom: 8px; }
   .settings label.inline { align-items: flex-start; }
   .decks th, .decks td { padding: 8px 6px; }
   .decks .total { display: block; margin-left: 0; }

@@ -105,11 +105,9 @@ pub const MODEL_NAME: &str = "Japones App";
 pub(crate) const MODEL_ID: i64 = 1_730_000_000_001;
 pub(crate) const FIELDS: [&str; 6] = ["Word", "Sentence", "Furigana", "Translation", "Note", "Audio"];
 
-pub(crate) const FRONT: &str = r#"<div class="jp">{{Sentence}}</div>
-<div class="word">{{Word}}</div>"#;
+pub(crate) const FRONT: &str = r#"<div class="jp">{{Sentence}}</div>"#;
 
 pub(crate) const BACK: &str = r#"<div class="jp">{{furigana:Furigana}}</div>
-<div class="word">{{Word}}</div>
 <hr id="answer">
 <div class="tr">{{Translation}}</div>
 {{#Note}}<div class="note">{{Note}}</div>{{/Note}}

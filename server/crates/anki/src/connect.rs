@@ -110,6 +110,13 @@ impl AnkiConnect {
                 }),
             )
             .await?;
+        } else {
+            // Older versions put the word under the sentence on the front.
+            self.call(
+                "updateModelTemplates",
+                json!({"model": {"name": MODEL_NAME, "templates": {"Leitura": {"Front": FRONT, "Back": BACK}}}}),
+            )
+            .await?;
         }
         Ok(())
     }

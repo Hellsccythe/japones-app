@@ -66,7 +66,6 @@ function showCard(next) {
   if (ours) {
     $('#ankiSentence').innerHTML = tokensHtml(card.tokens, { ruby: false });
     $('#ankiSentence').classList.remove('hidden');
-    $('#ankiWord').textContent = card.word;
     $('#ankiFurigana').innerHTML = tokensHtml(card.tokens);
     $('#ankiTranslation').textContent = card.translation;
     $('#ankiNote').textContent = card.note;
@@ -204,6 +203,10 @@ export function init() {
   $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
   $('#ankiLeave').addEventListener('click', leave);
   $('#ankiShow').addEventListener('click', showAnswer);
+  // The whole card answers a tap, not just the text (easier while listening).
+  $('#ankiCard').addEventListener('click', (e) => {
+    if (!e.target.closest('button')) showAnswer();
+  });
   $('#ankiRateRow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ease]');
     if (b) rate(Number(b.dataset.ease));

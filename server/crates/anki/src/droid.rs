@@ -104,7 +104,10 @@ impl<B: Bridge> AnkiDroid<B> {
     async fn note_type(&self) -> Result<i64> {
         let rows = self.query("models", None, &[]).await?;
         if let Some(row) = rows.iter().find(|r| text(r, "name") == MODEL_NAME) {
-            return number(row, "_id");
+            let id = number(row, "_id")?;
+            // Older versions put the word under the sentence on the front.
+            self.set_template(id).await?;
+            return Ok(id);
         }
         let made = self
             .call(
@@ -117,6 +120,11 @@ impl<B: Bridge> AnkiDroid<B> {
             .await?;
         let id = Self::id_of(&made)?;
         // The provider makes a plain template; ours has the furigana.
+        self.set_template(id).await?;
+        Ok(id)
+    }
+
+    async fn set_template(&self, id: i64) -> Result<()> {
         self.call(
             "update",
             json!({"path": format!("models/{id}/templates/0"), "values": {
@@ -125,7 +133,7 @@ impl<B: Bridge> AnkiDroid<B> {
             }}),
         )
         .await?;
-        Ok(id)
+        Ok(())
     }
 
     /// The id of `name`, creating the deck if it doesn't exist.
