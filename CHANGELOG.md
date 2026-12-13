@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.3]
+
 - **Frente do card só com a frase**: a palavra pequena embaixo saiu do card, no app e no Anki/AnkiDroid. Os cards já enviados também mudam: o modelo "Japones App" é atualizado no próximo envio.
 - **Card inteiro tocável**: no estudo, tocar em qualquer parte do card mostra a resposta, não só no texto.
 - **Teclado no PC**: espaço mostra a resposta e, com ela aberta, marca **Bom**. Agora funciona também com cards do Anki, porque clicar no card não tira mais o foco do app.
