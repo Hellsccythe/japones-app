@@ -1,6 +1,7 @@
 // "No Anki" mode of the Estudar tab: the decks of a running Anki (PC) or of
 // AnkiDroid (phone), reviewed here and recorded there. They sync with AnkiWeb.
 
+import { openAddCards } from './add-cards.js';
 import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid } from './api.js';
 import { ankiMessage } from './anki.js';
 import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts } from './anki-view.js';
@@ -203,6 +204,8 @@ export function init() {
   $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
   $('#ankiLeave').addEventListener('click', leave);
   $('#ankiShow').addEventListener('click', showAnswer);
+  // After adding: if the session had run out, start it again to pick up the new cards.
+  $('#ankiAdd').addEventListener('click', () => session && openAddCards(session.deck, 'anki', () => session && !card && start(session.deck)));
   // The whole card answers a tap, not just the text (easier while listening).
   $('#ankiCard').addEventListener('click', (e) => {
     if (!e.target.closest('button')) showAnswer();
