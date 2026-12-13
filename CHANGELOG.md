@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.4]
+
 - **Adicionar cards dentro do deck**: ao abrir um deck para estudar (neste app ou no Anki/AnkiDroid), o botão **Adicionar** recebe frases (uma por linha) e, se quiser, a tradução; a furigana e o vocabulário saem sozinhos.
 - O aviso depois de **Sincronizar** no AnkiDroid explica o "esperar 2 minutos": o AnkiDroid conta 2 minutos desde a última sincronização, inclusive a automática que ele faz ao abrir.
 
