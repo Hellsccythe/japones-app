@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Deck abre ao tocar na linha toda**: na lista de decks (neste app e no Anki), tocar em qualquer parte da linha abre o estudo, não só no nome. A engrenagem continua abrindo as opções.
+
 ## [0.4.4]
 
 - **Adicionar cards dentro do deck**: ao abrir um deck para estudar (neste app ou no Anki/AnkiDroid), o botão **Adicionar** recebe frases (uma por linha) e, se quiser, a tradução; a furigana e o vocabulário saem sozinhos.

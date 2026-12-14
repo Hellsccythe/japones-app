@@ -42,8 +42,8 @@ async function renderDecks() {
   $('#ankiDeckList').innerHTML =
     decks
       .map(
-        (d) => `<tr ${rowLook(d.name, d.new, d.learn, d.review)}>
-      <td><button class="deck-name" data-deck="${escapeHtml(d.name)}" title="Estudar">${escapeHtml(d.name)}</button>${d.total ? `<span class="total">${d.total} cards</span>` : ''}</td>
+        (d) => `<tr data-deck="${escapeHtml(d.name)}" ${rowLook(d.name, d.new, d.learn, d.review)}>
+      <td><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button>${d.total ? `<span class="total">${d.total} cards</span>` : ''}</td>
       ${num(d.new, 'new')}${num(d.learn, 'learn')}${num(d.review, 'due')}
     </tr>`,
       )
@@ -196,10 +196,12 @@ export function init() {
   });
 
   $('#ankiDeckList').addEventListener('click', (e) => {
-    const name = e.target.closest('[data-deck]');
-    if (name) start(name.dataset.deck);
-    else if (e.target.closest('[data-retry]')) renderDecks();
+    if (e.target.closest('[data-retry]')) renderDecks();
     else if (e.target.closest('[data-permit]')) permit();
+    else {
+      const row = e.target.closest('tr[data-deck]');
+      if (row) start(row.dataset.deck);
+    }
   });
   $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
   $('#ankiLeave').addEventListener('click', leave);
