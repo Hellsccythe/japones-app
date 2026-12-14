@@ -388,6 +388,7 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .study-top .add-here { align-self: center; font-size: 13px; }
 #addCards .field { display: block; margin: 10px 0; font-size: 14px; color: var(--muted); }
 #addCards .field textarea { margin-top: 4px; color: var(--text); }
+#addCards .field > span { display: block; margin-bottom: 4px; }
 .card .sentence { font-size: calc(var(--jp-size) + 7px); line-height: 2.2; }
 .card .word { color: var(--muted); margin-top: 6px; font-family: var(--jp); }
 .card .back { border-top: 1px dashed var(--border); margin-top: 18px; padding-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }

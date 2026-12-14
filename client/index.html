@@ -524,6 +524,11 @@
       <p class="hint">No deck <strong id="addCardsDeck"></strong>. Uma frase por linha; a furigana e o vocabulário saem sozinhos.</p>
       <label class="field">Frases em japonês<textarea id="addCardsText" rows="5" placeholder="猫が好きです。&#10;水を飲みます。"></textarea></label>
       <label class="field">Tradução (opcional, uma por linha, na mesma ordem)<textarea id="addCardsTr" rows="4" placeholder="Gosto de gatos.&#10;Bebo água."></textarea></label>
+      <div class="field"><span>Frases sem tradução levam</span>
+        <div id="addCardsTrFrom" class="seg">
+          <button type="button" data-v="dict" data-icon="book">Dicionário (inglês)</button>
+          <button type="button" data-v="ia" data-icon="sparkles">Traduzir com IA</button>
+        </div></div>
       <label id="addCardsAudioRow" class="sw-row"><span>Incluir áudio</span><span class="switch"><input type="checkbox" id="addCardsAudio"><span></span></span></label>
       <div class="row"><span class="grow"></span><button type="button" id="addCardsGo">Adicionar</button></div>
     </div>
