@@ -150,8 +150,8 @@ export function init() {
     const row = e.target.closest('tr[data-id]');
     if (!row) return;
     const deck = decks.find((d) => d.id === Number(row.dataset.id));
-    if (e.target.closest('.deck-name')) startStudy(deck);
-    else if (e.target.closest('.gear')) openDeckEdit(deck);
+    if (e.target.closest('.gear')) openDeckEdit(deck);
+    else startStudy(deck);
   });
 
   $('#closeDeckEdit').addEventListener('click', () => $('#deckEdit').classList.add('hidden'));

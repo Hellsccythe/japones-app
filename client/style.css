@@ -369,6 +369,7 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .decks .total { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .decks td:last-child { text-align: right; width: 40px; }
 .decks td.empty { text-align: left; }
+:is(#deckList tr[data-id], #ankiDeckList tr[data-deck]) { cursor: pointer; }
 .decks .gear { width: 30px; height: 30px; }
 #deckEdit { margin-top: 16px; }
 
