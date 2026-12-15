@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.6]
+
 - **Tradução no verso ao adicionar cards**: na janela **Adicionar**, as frases sem tradução agora levam o significado das palavras pelo dicionário (em inglês) ou, se você escolher, uma tradução feita pela IA. Se a IA não traduzir, fica o dicionário. A escolha fica salva.
 
 ## [0.4.5]
