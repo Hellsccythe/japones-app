@@ -924,7 +924,6 @@ pub fn error_text(e: &anyhow::Error) -> String {
         Some(anki::Error::Busy) => "anki:busy".into(),
         Some(anki::Error::DroidMissing) => "anki:droid_missing".into(),
         Some(anki::Error::DroidPermission) => "anki:droid_permission".into(),
-        Some(anki::Error::SyncTooSoon) => "anki:sync_wait".into(),
         Some(anki::Error::Incompatible(v)) => format!("anki:incompatible:{v}"),
         _ => e.to_string(),
     }

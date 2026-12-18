@@ -13,9 +13,6 @@ use crate::{Card, Error, Result, BACK, CSS, FIELDS, FRONT, MODEL_NAME};
 
 const TEMPLATE_NAME: &str = "Leitura";
 
-/// AnkiDroid refuses a sync request made sooner than this after the last sync.
-const SYNC_INTERVAL: Duration = Duration::from_secs(120);
-
 /// The way to the Android plugin.
 #[allow(async_fn_in_trait)] // only used with concrete types
 pub trait Bridge {
@@ -35,7 +32,6 @@ struct Shown {
 struct State {
     deck: Option<i64>,
     shown: Option<Shown>,
-    last_sync: Option<Instant>,
 }
 
 pub struct AnkiDroid<B: Bridge> {
@@ -312,14 +308,10 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
         Ok(None)
     }
 
-    /// Only asks: AnkiDroid reports no result.
+    /// Only asks, every time: AnkiDroid reports no result (and itself waits 2 minutes
+    /// between syncs, telling the person in a notification).
     async fn sync(&self) -> Result<()> {
-        let mut state = self.state.lock().await;
-        if state.last_sync.is_some_and(|at| at.elapsed() < SYNC_INTERVAL) {
-            return Err(Error::SyncTooSoon);
-        }
         self.call("sync", json!({})).await?;
-        state.last_sync = Some(Instant::now());
         Ok(())
     }
 }
@@ -495,11 +487,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_second_sync_within_two_minutes_waits() {
+    async fn every_sync_request_goes_to_ankidroid() {
         let (d, log) = droid();
         assert!(d.sync().await.is_ok());
-        assert!(matches!(d.sync().await, Err(Error::SyncTooSoon)));
-        assert_eq!(calls(&log, "sync").len(), 1);
+        assert!(d.sync().await.is_ok());
+        assert_eq!(calls(&log, "sync").len(), 2);
     }
 
     #[tokio::test]

@@ -29,10 +29,9 @@ test('a busy Anki is not reported as closed', () => {
 });
 
 test('AnkiDroid problems say what to do, without the add-on help', () => {
-  for (const code of ['anki:droid_missing', 'anki:droid_permission', 'anki:sync_wait']) {
+  for (const code of ['anki:droid_missing', 'anki:droid_permission']) {
     assert.equal(ankiMessage(code).help, false);
   }
   assert.match(ankiMessage('anki:droid_missing').text, /Instale o AnkiDroid e abra-o uma vez/);
   assert.match(ankiMessage('anki:droid_permission').text, /permissão/);
-  assert.match(ankiMessage('anki:sync_wait').text, /2 minutos/);
 });

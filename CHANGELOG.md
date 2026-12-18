@@ -5,6 +5,11 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Sincronizar sem bloqueio de 2 minutos**: o app não mostra mais erro ao sincronizar com o AnkiDroid. Se o AnkiDroid ainda estiver no intervalo dele de 2 minutos, o app pede de novo sozinho na hora certa.
+- **Barra do deck organizada**: **Decks** e **Adicionar** agora são botões de verdade, com o nome do deck centralizado entre eles.
+- **Configurações com cara de menu**: o menu virou um cartão com a seção aberta destacada (no celular, uma lista com setas), o **Avançado** virou um painel que abre e fecha, e tocar em qualquer parte de um modelo de IA o escolhe.
+- **Destaque ao passar o mouse** (PC) no menu lateral, no menu de Configurações, nos modelos, nas vozes e nos decks; no celular, um efeito ao tocar.
+
 - **Anki no PC: menos falso "não está aberto"**: quando o Anki está ocupado (sincronizando, abrindo ou com uma janela aberta), o app agora diz que ele não respondeu a tempo, em vez de dizer que está fechado. A lista de decks se atualiza depois de **Sincronizar** e quando você volta para o app com o aviso na tela.
 
 ## [0.4.6]

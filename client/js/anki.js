@@ -9,7 +9,6 @@ const PLAIN = {
   'anki:busy': 'O Anki não respondeu a tempo. Veja se há uma janela aberta nele.',
   'anki:droid_missing': 'Instale o AnkiDroid e abra-o uma vez; depois tente de novo.',
   'anki:droid_permission': 'O app ainda não tem permissão para ver o AnkiDroid.',
-  'anki:sync_wait': 'O AnkiDroid só aceita outro pedido de sincronização depois de 2 minutos.',
 };
 
 /** `help` says whether "Ver como instalar" is worth offering. */

@@ -94,7 +94,7 @@ a { color: var(--accent); }
   background: none; border: none; border-radius: 12px; color: var(--muted); font-size: 11px; font-weight: 500;
 }
 .sidebar .tab .ic { width: 20px; height: 20px; }
-.sidebar .tab:hover:not(:disabled) { color: var(--text); background: var(--surface-2); filter: none; }
+.sidebar .tab:hover:not(:disabled) { color: var(--text); background: var(--surface-3); filter: none; }
 .sidebar .tab.active { color: var(--accent); background: var(--accent-soft); }
 .status-dot { background: none; border: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
 .status-dot:hover:not(:disabled) { background: var(--surface-2); filter: none; }
@@ -297,9 +297,12 @@ button.send-card.new { border-style: dashed; }
 .cfg { display: grid; grid-template-columns: 220px minmax(0, 680px); gap: 24px; align-items: start; }
 .cfg-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(24px + var(--sa-top)); }
 .cfg-nav h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px 10px; }
-.cfg-nav button { justify-content: flex-start; gap: 10px; background: none; border: none; color: var(--muted); padding: 9px 10px; border-radius: 10px; font-weight: 500; }
+.cfg-nav .cfg-menu { display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; }
+.cfg-nav button { position: relative; justify-content: flex-start; gap: 10px; background: none; border: none; color: var(--muted); padding: 10px 12px; border-radius: 10px; font-weight: 500; font-size: 14px; }
 .cfg-nav button:hover:not(:disabled) { color: var(--text); background: var(--surface-2); filter: none; }
-.cfg-nav button.on { color: var(--text); background: var(--surface-2); }
+.cfg-nav button:active:not(:disabled) { background: var(--surface-3); }
+.cfg-nav button.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.cfg-nav button.on::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); }
 .cfg-nav button.on .ic { color: var(--accent); }
 .cfg-nav .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: auto; }
 .cfg-nav .dot.on { display: block; }
@@ -314,8 +317,17 @@ button.send-card.new { border-style: dashed; }
 .sw-row small, .item small { color: var(--muted); font-weight: 400; font-size: 12px; display: block; }
 .item { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
 .item > div { flex: 1; }
-.adv summary { cursor: pointer; color: var(--muted); }
-.adv[open] { display: flex; flex-direction: column; gap: 10px; }
+/* "Avançado": a panel that opens and closes. */
+.adv { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.adv > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 11px 14px; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text); border-radius: 10px; transition: background .15s; }
+.adv > summary::-webkit-details-marker { display: none; }
+.adv > summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; margin-right: 2px; }
+.adv[open] > summary::before { transform: rotate(45deg); }
+.adv > summary:hover { background: var(--surface-2); }
+.adv > summary:active { background: var(--surface-3); }
+.adv[open] { display: flex; flex-direction: column; gap: 12px; padding-bottom: 14px; }
+.adv[open] > summary { border-bottom: 1px solid var(--border); border-radius: 10px 10px 0 0; }
+.adv[open] > :not(summary) { margin: 0 14px; }
 .cfg-sec progress { width: 100%; height: 6px; accent-color: var(--accent); }
 .how { margin: 6px 0 0; padding-left: 20px; line-height: 1.9; color: var(--muted); }
 .how strong { color: var(--text); font-weight: 500; }
@@ -340,7 +352,11 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 4px; }
 .models { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .models li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; transition: border-color .15s, background .15s; }
-.models li.active { border-color: var(--ring); background: var(--accent-soft); }
+.models li { background: var(--surface); }
+.models li:hover { border-color: var(--surface-3); background: var(--surface-2); }
+#models li { cursor: pointer; }
+#models li:active { background: var(--surface-3); }
+.models li.active, .models li.active:hover { border-color: var(--ring); background: var(--accent-soft); }
 .models .meta { color: var(--muted); font-size: 12px; }
 .models .actions { display: flex; gap: 6px; }
 .models .actions button { padding: 5px 12px; }
@@ -349,7 +365,8 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .terms { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 13px; background: var(--surface-2); }
 .terms p, .terms ul { margin: 4px 0; }
 .terms ul { padding-left: 20px; }
-.credits summary { cursor: pointer; color: var(--muted); }
+.credits summary, .terms summary { cursor: pointer; color: var(--accent); font-weight: 500; width: fit-content; border-radius: 6px; padding: 2px 4px; margin-left: -4px; }
+.credits summary:hover, .terms summary:hover { background: var(--accent-soft); }
 .credits ul { margin: 6px 0; padding-left: 20px; font-size: 13px; }
 .credits .note { color: var(--warn); }
 
@@ -369,7 +386,8 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .decks .total { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .decks td:last-child { text-align: right; width: 40px; }
 .decks td.empty { text-align: left; }
-:is(#deckList tr[data-id], #ankiDeckList tr[data-deck]) { cursor: pointer; }
+:is(#deckList tr[data-id], #ankiDeckList tr[data-deck]) { cursor: pointer; transition: background .15s; }
+:root:not([data-style='colorido']) :is(#deckList tr[data-id], #ankiDeckList tr[data-deck]):is(:hover, :active) { background: var(--surface-2); }
 .decks .gear { width: 30px; height: 30px; }
 #deckEdit { margin-top: 16px; }
 
@@ -379,13 +397,24 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .anki-decks [data-permit] { display: block; margin-top: 12px; }
 #ankiFrame { width: 100%; height: 320px; border: none; border-radius: 8px; background: #fff; pointer-events: none; }
 .study { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-.study-top { display: flex; align-items: baseline; gap: 8px 12px; flex-wrap: wrap; min-width: 0; }
+.study-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.study-top > strong { order: 1; flex: 1 1 0; min-width: 0; text-align: center; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The two actions look like buttons, on both sides of the deck name. */
+.study-top > button.link, .study-top > button.add-here {
+  order: 0; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap;
+}
+.study-top > button.add-here { order: 2; }
+.study-top > button.link:hover:not(:disabled), .study-top > button.add-here:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+/* Counts and the audio switch go on a line of their own. */
+.study-top:has(.counts)::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+.study-top > .counts { order: 4; margin-left: 0; }
+.study-top > .sw-inline { order: 5; margin-left: auto; }
 .counts { margin-left: auto; font-variant-numeric: tabular-nums; display: flex; gap: 10px; }
 .counts .cur { text-decoration: underline; font-weight: 700; }
 #card, #ankiCard { cursor: pointer; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 24px; text-align: center; min-height: 220px; }
-.study-top .link { gap: 4px; }
-.study-top .add-here { align-self: center; font-size: 13px; }
 #addCards .field { display: block; margin: 10px 0; font-size: 14px; color: var(--muted); }
 #addCards .field textarea { margin-top: 4px; color: var(--text); }
 #addCards .field > span { display: block; margin-bottom: 4px; }
@@ -485,7 +514,15 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .toast { left: 50%; bottom: calc(var(--nav-h) + 12px + var(--sa-bottom)); }
   .cfg { grid-template-columns: 1fr; }
   .cfg-nav { position: static; }
-  .cfg-nav button { padding: 13px 10px; }
+  .cfg-nav button { padding: 14px 12px; color: var(--text); }
+  /* On the phone the menu is a list: no section is "open" while it shows. */
+  .cfg-nav .cfg-menu { padding: 4px 6px; }
+  .cfg-nav .cfg-menu button + button { border-top: 1px solid var(--border); border-radius: 0; }
+  .cfg-nav button.on { color: var(--text); background: none; font-weight: 500; }
+  .cfg-nav button.on .ic { color: inherit; }
+  .cfg-nav button.on::before { display: none; }
+  .cfg-nav button::after { content: ''; width: 7px; height: 7px; margin-left: auto; border-right: 2px solid var(--faint); border-top: 2px solid var(--faint); transform: rotate(45deg); }
+  .cfg-nav button:has(.dot.on)::after { margin-left: 10px; }
   .cfg:not(.open) .cfg-body { display: none; }
   .cfg.open .cfg-nav { display: none; }
   .cfg-sec { padding: 14px; }

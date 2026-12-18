@@ -4,7 +4,7 @@
 import { openAddCards } from './add-cards.js';
 import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid } from './api.js';
 import { ankiMessage } from './anki.js';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn } from './anki-view.js';
 import { openSection } from './config.js';
 import { rowLook, summaryHtml } from './deck-look.js';
 import { tokensHtml } from './render.js';
@@ -116,10 +116,30 @@ async function sendAnswer(ease) {
 // `pending` only changes when an answer really starts, so leaving waits for it.
 const rate = oneAtATime((ease) => (pending = sendAnswer(ease)));
 
+// AnkiDroid ignores a sync asked too soon after the last one, so a second tap
+// is asked again by itself once AnkiDroid takes it.
+let lastDroidSync = null;
+let droidRetry = null;
+
+function askDroidAgain(wait) {
+  clearTimeout(droidRetry);
+  droidRetry = setTimeout(() => {
+    droidRetry = null;
+    lastDroidSync = Date.now();
+    invoke('anki_sync').catch((err) => errorToast(err, say.syncFailed));
+  }, wait);
+}
+
 const sync = oneAtATime(async () => {
+  const wait = isAndroid ? syncRetryIn(lastDroidSync, Date.now()) : 0;
+  if (wait) {
+    askDroidAgain(wait);
+    return toast(say.syncLater(Math.ceil(wait / 1000)));
+  }
   toast(say.syncing);
   try {
     await invoke('anki_sync');
+    if (isAndroid) lastDroidSync = Date.now();
     toast(say.synced);
   } catch (err) {
     errorToast(err, say.syncFailed);
