@@ -5,6 +5,10 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.8]
+
+- **Capa nos decks**: toque no ícone do deck (a letra) para escolher uma foto, neste app e nos decks do Anki/AnkiDroid. A capa fica guardada pelo número do deck, então continua mesmo se você renomear o deck, e entra no backup dos decks.
+
 ## [0.4.7]
 
 - **Sincronizar sem bloqueio de 2 minutos**: o app não mostra mais erro ao sincronizar com o AnkiDroid. Se o AnkiDroid ainda estiver no intervalo dele de 2 minutos, o app pede de novo sozinho na hora certa.

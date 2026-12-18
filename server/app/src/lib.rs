@@ -397,6 +397,21 @@ fn delete_deck(engine: State<'_, Engine>, id: i64) -> CmdResult<()> {
 }
 
 #[tauri::command]
+fn deck_covers(engine: State<'_, Engine>) -> CmdResult<std::collections::HashMap<String, String>> {
+    engine.deck_covers().map_err(err)
+}
+
+#[tauri::command]
+fn set_deck_cover(engine: State<'_, Engine>, key: String, image: String) -> CmdResult<()> {
+    engine.set_deck_cover(&key, &image).map_err(err)
+}
+
+#[tauri::command]
+fn remove_deck_cover(engine: State<'_, Engine>, key: String) -> CmdResult<()> {
+    engine.remove_deck_cover(&key).map_err(err)
+}
+
+#[tauri::command]
 fn add_to_deck(engine: State<'_, Engine>, deck: String, cards: Vec<CardInput>) -> CmdResult<usize> {
     engine.add_to_deck(&deck, &cards).map_err(err)
 }
@@ -501,6 +516,9 @@ pub fn run() {
             create_deck,
             update_deck,
             delete_deck,
+            deck_covers,
+            set_deck_cover,
+            remove_deck_cover,
             add_to_deck,
             next_card,
             answer_card,

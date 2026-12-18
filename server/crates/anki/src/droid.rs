@@ -235,7 +235,14 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
                 // "[learning, review, new]"
                 let counts: Vec<u32> = serde_json::from_str(text(row, "deck_count")).unwrap_or_default();
                 let n = |i: usize| counts.get(i).copied().unwrap_or(0);
-                DeckStats { name: text(row, "deck_name").into(), new: n(2), learn: n(0), review: n(1), total: 0 }
+                DeckStats {
+                    id: number(row, "deck_id").unwrap_or(0),
+                    name: text(row, "deck_name").into(),
+                    new: n(2),
+                    learn: n(0),
+                    review: n(1),
+                    total: 0,
+                }
             })
             .collect();
         decks.sort_by(|a, b| a.name.cmp(&b.name));
@@ -402,6 +409,7 @@ mod tests {
         assert_eq!(names, ["Japonês", "Japonês::Amostra"]);
         let d = &decks[1];
         assert_eq!((d.new, d.learn, d.review, d.total), (1, 1, 0, 0));
+        assert_eq!(d.id, 1796684614005);
     }
 
     #[tokio::test]

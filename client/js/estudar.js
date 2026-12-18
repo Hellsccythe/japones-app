@@ -5,6 +5,8 @@ import { $, invoke, dialog, toast, busy, escapeHtml, play, stopAudio } from './a
 import { tokensHtml } from './render.js';
 import { icon } from './icons.js';
 import { rowLook, summaryHtml } from './deck-look.js';
+import { loadCovers, coverFor, openCover } from './covers.js';
+import { coverKey } from './cover-rules.js';
 
 let decks = [];
 let editing = null;
@@ -29,7 +31,7 @@ function fmtInterval(secs) {
 
 export async function renderDecks() {
   try {
-    decks = await invoke('decks');
+    [decks] = await Promise.all([invoke('decks'), loadCovers()]);
   } catch (e) {
     return toast(String(e), true);
   }
@@ -38,7 +40,7 @@ export async function renderDecks() {
     decks
       .map(
         (d) => `<tr data-id="${d.id}" ${rowLook(d.name, d.counts.new, d.counts.learning, d.counts.review)}>
-      <td><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button><span class="total">${d.counts.total} cards</span></td>
+      <td><div class="deck-head">${coverFor(coverKey('app', d.id), d.name)}<div><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button><span class="total">${d.counts.total} cards</span></div></div></td>
       ${num(d.counts.new, 'new')}${num(d.counts.learning, 'learn')}${num(d.counts.review, 'due')}
       <td><button class="btn-icon gear" title="Opções" aria-label="Opções do deck">${icon('sliders', 16)}</button></td>
     </tr>`,
@@ -150,7 +152,8 @@ export function init() {
     const row = e.target.closest('tr[data-id]');
     if (!row) return;
     const deck = decks.find((d) => d.id === Number(row.dataset.id));
-    if (e.target.closest('.gear')) openDeckEdit(deck);
+    if (e.target.closest('.deck-cover')) openCover(coverKey('app', deck.id), deck.name, renderDecks);
+    else if (e.target.closest('.gear')) openDeckEdit(deck);
     else startStudy(deck);
   });
 
