@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.8]
+
 - **Capa nos decks**: toque no ícone do deck (a letra) para escolher uma foto, neste app e nos decks do Anki/AnkiDroid. A capa fica guardada pelo número do deck, então continua mesmo se você renomear o deck, e entra no backup dos decks.
 
 ## [0.4.7]
