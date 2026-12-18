@@ -543,6 +543,23 @@
     </div>
   </div>
 
+  <div id="coverAsk" class="overlay hidden" role="dialog" aria-labelledby="coverTitle">
+    <div class="sheet narrow cover-sheet">
+      <div class="row head"><h2 id="coverTitle">Capa do deck</h2><span class="grow"></span>
+        <button type="button" id="coverClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <div class="cover-body">
+        <div id="coverPreview" class="cover-preview"></div>
+        <div>
+          <p><strong id="coverDeck"></strong></p>
+          <p class="hint">Deseja trocar a foto deste deck? A capa fica só neste app e continua mesmo se você renomear o deck.</p>
+        </div>
+      </div>
+      <div class="row"><button type="button" id="coverRemove" class="danger hidden">Remover foto</button><span class="grow"></span>
+        <button type="button" id="coverCancel" class="secondary">Cancelar</button><button type="button" id="coverPick">Trocar foto</button></div>
+      <input type="file" id="coverFile" accept="image/*" hidden>
+    </div>
+  </div>
+
   <div id="exitAsk" class="overlay hidden" role="alertdialog" aria-labelledby="exitTitle">
     <div class="sheet narrow">
       <h2 id="exitTitle">Sair do Japonês App?</h2>

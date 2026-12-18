@@ -15,6 +15,7 @@ import * as send from './send.js';
 import * as update from './update.js';
 import * as back from './back.js';
 import * as addCards from './add-cards.js';
+import * as covers from './covers.js';
 import { askStyle } from './style-picker.js';
 
 document.documentElement.classList.toggle('android', isAndroid);
@@ -38,7 +39,7 @@ document.addEventListener('click', (e) => {
   window.__TAURI__.opener.openUrl(a.href).catch((err) => toast(String(err), true));
 });
 
-for (const m of [frases, estudar, estudarAnki, texto, config, setup, home, update, send, back, addCards]) m.init();
+for (const m of [frases, estudar, estudarAnki, texto, config, setup, home, update, send, back, addCards, covers]) m.init();
 
 $('#statusDot').addEventListener('click', (e) => config.openSection(e.currentTarget.dataset.section || 'sobre'));
 

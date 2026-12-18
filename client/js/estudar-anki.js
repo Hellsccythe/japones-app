@@ -7,6 +7,8 @@ import { ankiMessage } from './anki.js';
 import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn } from './anki-view.js';
 import { openSection } from './config.js';
 import { rowLook, summaryHtml } from './deck-look.js';
+import { loadCovers, coverFor, openCover } from './covers.js';
+import { coverKey } from './cover-rules.js';
 import { tokensHtml } from './render.js';
 import { leaveStudy } from './estudar.js';
 
@@ -28,7 +30,7 @@ async function renderDecks() {
   const row = (html) => `<tr><td colspan="4" class="empty">${html}</td></tr>`;
   let decks;
   try {
-    decks = await invoke('anki_decks');
+    [decks] = await Promise.all([invoke('anki_decks'), loadCovers()]);
   } catch (err) {
     const next =
       String(err) === 'anki:droid_permission'
@@ -42,8 +44,8 @@ async function renderDecks() {
   $('#ankiDeckList').innerHTML =
     decks
       .map(
-        (d) => `<tr data-deck="${escapeHtml(d.name)}" ${rowLook(d.name, d.new, d.learn, d.review)}>
-      <td><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button>${d.total ? `<span class="total">${d.total} cards</span>` : ''}</td>
+        (d) => `<tr data-deck="${escapeHtml(d.name)}" data-id="${d.id}" ${rowLook(d.name, d.new, d.learn, d.review)}>
+      <td><div class="deck-head">${coverFor(coverKey('anki', d.id), d.name)}<div><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button>${d.total ? `<span class="total">${d.total} cards</span>` : ''}</div></div></td>
       ${num(d.new, 'new')}${num(d.learn, 'learn')}${num(d.review, 'due')}
     </tr>`,
       )
@@ -225,7 +227,9 @@ export function init() {
     else if (e.target.closest('[data-permit]')) permit();
     else {
       const row = e.target.closest('tr[data-deck]');
-      if (row) start(row.dataset.deck);
+      if (!row) return;
+      if (e.target.closest('.deck-cover')) openCover(coverKey('anki', row.dataset.id), row.dataset.deck, renderDecks);
+      else start(row.dataset.deck);
     }
   });
   $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));

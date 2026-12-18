@@ -74,6 +74,11 @@ CREATE TABLE IF NOT EXISTS revlog (
   difficulty REAL,
   took_ms INTEGER NOT NULL
 );
+-- A picture for a deck, by `app:<id>` or `anki:<id>`: ids stay when a deck is renamed.
+CREATE TABLE IF NOT EXISTS deck_covers (
+  key TEXT PRIMARY KEY,
+  image TEXT NOT NULL              -- data URL of a small picture
+);
 ";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -223,6 +228,28 @@ impl Srs {
 
     pub fn delete_deck(&self, id: i64) -> Result<()> {
         self.conn.execute("DELETE FROM decks WHERE id = ?1", [id])?;
+        self.remove_cover(&format!("app:{id}"))
+    }
+
+    // ---- deck covers ----
+
+    /// Every deck picture, by key (`app:<id>` or `anki:<id>`).
+    pub fn covers(&self) -> Result<std::collections::HashMap<String, String>> {
+        let mut stmt = self.conn.prepare("SELECT key, image FROM deck_covers")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn set_cover(&self, key: &str, image: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO deck_covers (key, image) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET image = excluded.image",
+            [key, image],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_cover(&self, key: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM deck_covers WHERE key = ?1", [key])?;
         Ok(())
     }
 
@@ -460,6 +487,8 @@ impl Srs {
         }
         drop(check);
         self.conn.restore(rusqlite::DatabaseName::Main, path, None::<fn(rusqlite::backup::Progress)>)?;
+        // A backup from an older version lacks the newer tables.
+        self.conn.execute_batch(SCHEMA)?;
         Ok(())
     }
 }
@@ -472,6 +501,49 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("srs-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         (Srs::open(&dir.join("study.db")).unwrap(), dir)
+    }
+
+    #[test]
+    fn deck_covers_are_kept_replaced_and_removed() {
+        let (srs, dir) = temp_srs("covers");
+        assert!(srs.covers().unwrap().is_empty());
+        srs.set_cover("anki:9", "data:image/webp;base64,AAA").unwrap();
+        srs.set_cover("anki:9", "data:image/webp;base64,BBB").unwrap();
+        srs.set_cover("app:1", "data:image/webp;base64,CCC").unwrap();
+        let covers = srs.covers().unwrap();
+        assert_eq!(covers.len(), 2);
+        assert_eq!(covers["anki:9"], "data:image/webp;base64,BBB");
+        srs.remove_cover("anki:9").unwrap();
+        assert!(!srs.covers().unwrap().contains_key("anki:9"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn deleting_a_deck_drops_its_cover() {
+        let (srs, dir) = temp_srs("cover-delete");
+        let deck = srs.deck_id("Teste").unwrap();
+        srs.set_cover(&format!("app:{deck}"), "data:x").unwrap();
+        srs.delete_deck(deck).unwrap();
+        assert!(srs.covers().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn covers_go_with_the_backup_and_an_old_backup_still_restores() {
+        let (mut srs, dir) = temp_srs("cover-backup");
+        srs.set_cover("anki:9", "data:x").unwrap();
+        let backup = dir.join("covers.db");
+        srs.backup_to(&backup).unwrap();
+        srs.remove_cover("anki:9").unwrap();
+        srs.restore_from(&backup).unwrap();
+        assert_eq!(srs.covers().unwrap()["anki:9"], "data:x");
+        // A backup from before covers existed has no such table.
+        srs.conn.execute_batch("DROP TABLE deck_covers").unwrap();
+        let old = dir.join("old.db");
+        srs.backup_to(&old).unwrap();
+        srs.restore_from(&old).unwrap();
+        assert!(srs.covers().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn note(s: &str) -> NoteInput {

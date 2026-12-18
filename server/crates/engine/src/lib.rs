@@ -816,6 +816,26 @@ impl Engine {
         Ok(self.srs.lock().unwrap().answer(card_id, rating, took_ms)?)
     }
 
+    /// Deck pictures by key: `app:<id>` (decks here) or `anki:<id>` (Anki/AnkiDroid).
+    pub fn deck_covers(&self) -> Result<std::collections::HashMap<String, String>> {
+        Ok(self.srs.lock().unwrap().covers()?)
+    }
+
+    /// Saves a deck picture: a small image as a data URL, made by the screen.
+    pub fn set_deck_cover(&self, key: &str, image: &str) -> Result<()> {
+        if !cover_key_ok(key) {
+            bail!("capa: deck inválido");
+        }
+        if !image.starts_with("data:image/") || image.len() > 1_000_000 {
+            bail!("capa: imagem inválida ou grande demais");
+        }
+        Ok(self.srs.lock().unwrap().set_cover(key, image)?)
+    }
+
+    pub fn remove_deck_cover(&self, key: &str) -> Result<()> {
+        Ok(self.srs.lock().unwrap().remove_cover(key)?)
+    }
+
     /// Copies all decks and review history to one file (for backup or another device).
     pub fn backup_study(&self, path: &Path) -> Result<()> {
         Ok(self.srs.lock().unwrap().backup_to(path)?)
@@ -972,4 +992,16 @@ mod tests {
         assert_eq!(error_text(&anki::Error::Incompatible(5).into()), "anki:incompatible:5");
         assert_eq!(error_text(&anyhow::anyhow!("outro")), "outro");
     }
+
+    #[test]
+    fn cover_keys_name_a_deck_by_id() {
+        assert!(cover_key_ok("app:3") && cover_key_ok("anki:1796663183954"));
+        assert!(!cover_key_ok("anki:Japonês") && !cover_key_ok("x:1") && !cover_key_ok("app"));
+    }
+}
+
+/// `app:<id>` or `anki:<id>`, the id being a number.
+fn cover_key_ok(key: &str) -> bool {
+    key.split_once(':')
+        .is_some_and(|(kind, id)| matches!(kind, "app" | "anki") && id.parse::<i64>().is_ok())
 }

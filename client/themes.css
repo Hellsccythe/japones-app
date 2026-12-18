@@ -149,9 +149,11 @@ button.home-wod { width: 100%; flex-direction: column; gap: 4px; padding: 18px; 
 /* ---------- Washi ---------- */
 :root[data-style='washi'] :is(h2, .deck-name, .study-top strong) { font-family: var(--jp); }
 :root[data-style='washi'] #studyMode button.on { background: var(--accent); color: var(--on-accent); }
-:root[data-style='washi'] .decks tr { grid-template-columns: 52px repeat(3, auto) 1fr; column-gap: 12px; row-gap: 2px; background: none; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 10px 2px; }
-:root[data-style='washi'] .decks tr:not(:has(.empty))::before { content: attr(data-initial); grid-row: 1 / span 2; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; font-family: var(--jp); font-size: 26px; color: var(--on-accent); background: var(--accent); border-radius: 6px; }
-:root[data-style='washi'] .decks td:first-child { grid-column: 2 / -1; }
+:root[data-style='washi'] .decks tr { grid-template-columns: repeat(3, auto) 1fr; column-gap: 12px; row-gap: 2px; background: none; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 10px 2px; }
+:root[data-style='washi'] .decks tr:not(:has(.empty)) { padding-left: 66px; }
+:root[data-style='washi'] .decks button.deck-cover { position: absolute; left: 2px; top: 10px; width: 52px; height: 52px; font-size: 26px; color: var(--on-accent); background: var(--accent); border-radius: 6px; }
+:root[data-style='washi'] .cover-preview .deck-cover { position: static; width: 96px; height: 96px; font-size: 44px; color: var(--on-accent); background: var(--accent); }
+:root[data-style='washi'] .decks td:first-child { grid-column: 1 / -1; }
 :root[data-style='washi'] .decks td.n { display: flex; gap: 4px; text-align: left; font-size: 12px; align-items: baseline; }
 :root[data-style='washi'] .study .card { box-shadow: inset 0 0 0 6px var(--surface), inset 0 0 0 7px var(--border); }
 :root[data-style='washi'] .rate { background: var(--surface); border: 1px solid var(--border); border-bottom: 4px solid var(--c); }

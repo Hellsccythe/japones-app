@@ -12,6 +12,8 @@ use crate::{AnkiConnect, Error, Result};
 /// A deck of the Anki collection with what is due today.
 #[derive(Debug, Clone, Serialize)]
 pub struct DeckStats {
+    /// Anki's id, which stays when the deck is renamed.
+    pub id: i64,
     /// Full name, `Pai::Filho`.
     pub name: String,
     pub new: u32,
@@ -100,6 +102,7 @@ impl Reviewer for AnkiConnect {
                 let s = stats.get(id.to_string())?;
                 let n = |key: &str| s[key].as_u64().unwrap_or(0) as u32;
                 Some(DeckStats {
+                    id: *id,
                     name: name.clone(),
                     new: n("new_count"),
                     learn: n("learn_count"),
@@ -218,6 +221,8 @@ mod tests {
         let decks = client.review_decks().await.unwrap();
         let japan = decks.iter().find(|d| d.name == "Teste::日本").expect("nome completo");
         assert_eq!((japan.new, japan.learn, japan.review, japan.total), (4, 0, 0, 4));
+        // The id stays when the deck is renamed, so the app files its cover under it.
+        assert_eq!(japan.id, 1796663183954);
         assert!(decks.windows(2).all(|w| w[0].name <= w[1].name));
     }
 
