@@ -124,6 +124,7 @@ const sync = oneAtATime(async () => {
   } catch (err) {
     errorToast(err, say.syncFailed);
   }
+  if (!session) renderDecks();
 });
 
 async function permit() {
@@ -193,6 +194,10 @@ export function init() {
   });
   document.querySelector('.tab[data-tab=estudar]').addEventListener('click', () => {
     if (mode() === 'anki' && !session) renderDecks();
+  });
+  // Coming back after opening Anki: try again if the list is showing an error.
+  window.addEventListener('focus', () => {
+    if (mode() === 'anki' && !session && $('#ankiDeckList [data-retry], #ankiDeckList [data-permit]')) renderDecks();
   });
 
   $('#ankiDeckList').addEventListener('click', (e) => {
