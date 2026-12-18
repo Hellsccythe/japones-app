@@ -282,6 +282,12 @@ export function init() {
   });
 
   $('#models').addEventListener('click', async (e) => {
+    // A click anywhere on a model's row picks it (not on its buttons).
+    const radio = !e.target.closest('button, input, label') && e.target.closest('li')?.querySelector('input[name=local_model]');
+    if (radio && !radio.checked) {
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     const { download: dl, delete: del } = e.target.dataset;
     if (dl) {
       downloading.add(dl);

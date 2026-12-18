@@ -10,10 +10,13 @@ use crate::{Card, Error, Result, BACK, CSS, FIELDS, FRONT, MODEL_NAME};
 
 pub const DEFAULT_URL: &str = "http://127.0.0.1:8765";
 
-/// Nobody listening (or no answer in time) means Anki isn't open.
+/// Nobody listening means Anki isn't open; connected but silent is a busy Anki
+/// (syncing, a dialog open, still starting up).
 fn request_error(e: reqwest::Error) -> Error {
-    if e.is_connect() || e.is_timeout() {
+    if e.is_connect() {
         Error::NotRunning
+    } else if e.is_timeout() {
+        Error::Busy
     } else {
         Error::Unreachable(e)
     }
@@ -24,14 +27,22 @@ pub struct AnkiConnect {
     url: String,
     /// How long a review call may take: Anki stops answering while a dialog is open.
     pub(crate) timeout: Duration,
+    /// How long the "is Anki open?" check waits once connected.
+    pub(crate) check_timeout: Duration,
 }
 
 impl AnkiConnect {
     pub fn new(url: Option<String>) -> Self {
         Self {
-            http: reqwest::Client::new(),
+            // Windows takes about 2 s to refuse a closed local port, so connecting gets
+            // longer than that; a connect that times out still counts as "not open".
+            http: reqwest::Client::builder()
+                .connect_timeout(Duration::from_secs(4))
+                .build()
+                .unwrap_or_default(),
             url: url.filter(|u| !u.is_empty()).unwrap_or_else(|| DEFAULT_URL.into()),
             timeout: Duration::from_secs(10),
+            check_timeout: Duration::from_secs(6),
         }
     }
 
@@ -40,7 +51,7 @@ impl AnkiConnect {
         let body = self
             .http
             .post(&self.url)
-            .timeout(Duration::from_secs(2))
+            .timeout(self.check_timeout)
             .json(&json!({"action": "version", "version": 6}))
             .send()
             .await
@@ -70,8 +81,6 @@ impl AnkiConnect {
     }
 
     async fn call_within(&self, action: &str, params: Value, limit: Option<Duration>) -> Result<Value> {
-        // Connected but silent is a busy Anki; failing to connect is a closed one.
-        let failed = |e: reqwest::Error| if e.is_timeout() && !e.is_connect() { Error::Busy } else { request_error(e) };
         let mut request = self.http.post(&self.url).json(&json!({"action": action, "version": 6, "params": params}));
         if let Some(limit) = limit {
             request = request.timeout(limit);
@@ -79,10 +88,10 @@ impl AnkiConnect {
         let resp: Value = request
             .send()
             .await
-            .map_err(failed)?
+            .map_err(request_error)?
             .json()
             .await
-            .map_err(failed)?;
+            .map_err(request_error)?;
         match resp["error"].as_str() {
             Some(e) => Err(Error::Connect(e.to_string())),
             None => Ok(resp["result"].clone()),
@@ -218,6 +227,22 @@ mod tests {
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let client = AnkiConnect::new(Some(format!("http://127.0.0.1:{port}")));
         assert!(matches!(client.check().await, Err(Error::NotRunning)));
+    }
+
+    #[tokio::test]
+    async fn check_busy_when_anki_accepts_but_does_not_answer() {
+        // Anki busy (syncing, a dialog open, still starting) takes the connection but answers late.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((sock, _)) = listener.accept().await {
+                held.push(sock);
+            }
+        });
+        let mut client = AnkiConnect::new(Some(url));
+        client.check_timeout = Duration::from_millis(200);
+        assert!(matches!(client.check().await, Err(Error::Busy)));
     }
 
     #[tokio::test]

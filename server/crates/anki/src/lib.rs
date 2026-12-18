@@ -23,8 +23,6 @@ pub enum Error {
     DroidMissing,
     #[error("Sem permissão para acessar o AnkiDroid.")]
     DroidPermission,
-    #[error("O AnkiDroid só aceita outro pedido de sincronização depois de 2 minutos.")]
-    SyncTooSoon,
     #[error("Falta o add-on AnkiConnect no Anki.")]
     NoAddon,
     #[error("A versão do AnkiConnect ({0}) é antiga; atualize o add-on.")]

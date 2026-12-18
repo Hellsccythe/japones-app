@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn } from './anki-view.js';
 
 test('mode is remembered, on the PC and on the phone', () => {
   assert.equal(initialMode(null), 'local');
@@ -85,4 +85,11 @@ test('a card cannot send the frame to another page', () => {
   assert.equal(doc.match(/<meta/g).length, 2); // only ours: charset and policy
   assert.doesNotMatch(doc, /<base|<link|href\s*=/i);
   for (const text of ['um', 'dois', 'tres']) assert.ok(doc.includes(text));
+});
+
+test('a second sync request soon after the first is asked again once AnkiDroid accepts it', () => {
+  assert.equal(syncRetryIn(null, 1000), 0);
+  assert.equal(syncRetryIn(0, 30_000), 93_000);
+  assert.equal(syncRetryIn(0, 123_000), 0);
+  assert.equal(syncRetryIn(0, 500_000), 0);
 });
