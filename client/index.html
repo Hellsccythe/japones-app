@@ -163,7 +163,7 @@
       <div class="texto">
       <textarea id="text" rows="8" placeholder="Cole um texto em japonês. Cada linha vira um parágrafo." aria-label="Texto em japonês"></textarea>
       <div class="row">
-        <button id="showFurigana" data-icon="book">Mostrar furigana</button>
+        <button id="showFurigana" data-icon="book">Ler e traduzir</button>
         <button id="playText" class="ghost" data-icon="volume">Ouvir</button>
         <label class="sw-inline" title="Passe o mouse (ou toque) para ver"><span class="switch"><input type="checkbox" id="hideRt"><span></span></span> Esconder leitura</label>
         <span class="grow"></span>
@@ -171,7 +171,7 @@
         <button id="textPdf" class="ghost" data-icon="file">Salvar PDF</button>
         <button id="sendText" class="ghost" data-icon="upload"><span>Enviar frases</span></button>
       </div>
-      <div id="textOut" class="text-out jp"></div>
+      <div id="textOut" class="text-out"></div>
       </div>
       <div id="textSelBar" class="sel-bar hidden" role="region" aria-label="Frases selecionadas">
         <button type="button" id="textClearSel" class="btn-icon" title="Fechar e limpar a seleção" aria-label="Fechar e limpar a seleção" data-icon="x"></button>
@@ -247,6 +247,9 @@
             <div id="localBox">
               <p class="hint">Roda neste aparelho, offline. Escolha um modelo e baixe uma vez; o download continua de onde parou.</p>
               <ul id="models" class="models"></ul>
+              <button type="button" id="modelAdd" class="secondary" data-icon="file"><span>Usar uma IA que já baixei</span></button>
+              <p id="modelAddState" class="hint hidden"></p>
+              <p class="hint">Aceita modelos no formato <strong>.gguf</strong>, como os do Hugging Face. Serve também se um download acima parar de funcionar.</p>
             </div>
             <div id="claudeBox">
               <p class="hint">Online, precisa de uma chave da API da Anthropic.</p>
@@ -540,6 +543,18 @@
     <div class="sheet wide">
       <div class="row"><strong>Licenças de software</strong><span class="grow"></span><button id="closeLicenses" class="link">Fechar</button></div>
       <iframe id="licensesFrame" title="Licenças de software"></iframe>
+    </div>
+  </div>
+
+  <div id="modelAsk" class="overlay hidden" role="dialog" aria-labelledby="modelAskTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="modelAskTitle">Onde deixar esta IA?</h2><span class="grow"></span>
+        <button type="button" id="modelAskClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <p><strong id="modelAskFile"></strong></p>
+      <div class="model-ask">
+        <button type="button" id="modelInPlace"><span><strong>Usar de onde está</strong><small>Não ocupa mais espaço. Se você mover ou apagar o arquivo, a IA para de funcionar.</small></span></button>
+        <button type="button" id="modelCopy" class="secondary"><span><strong>Copiar para o app</strong><small>Ocupa o mesmo espaço outra vez, mas não depende do arquivo original.</small></span></button>
+      </div>
     </div>
   </div>
 

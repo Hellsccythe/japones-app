@@ -282,16 +282,29 @@ button.send-card.new { border-style: dashed; }
 .texto { max-width: 860px; }
 .texto textarea { background: var(--surface); border-radius: var(--radius); padding: 14px 16px; }
 .text-out:empty { display: none; }
-.text-out { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; font-size: var(--jp-size); line-height: 2.3; min-height: 60px; }
-.text-out p { margin: 0 0 .6em; display: flex; gap: 8px; align-items: baseline; }
-.text-out p button { flex: none; font-family: var(--ui); }
-.text-out .t-line p { margin: 0; }
+.text-out { display: flex; flex-direction: column; gap: 12px; }
+.t-line { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
 .t-line.on { box-shadow: -3px 0 0 var(--ring); }
-.text-out .details { margin-left: auto; align-self: center; font-size: 13px; }
-.text-out .vocab { font-family: var(--ui); font-size: 14px; line-height: 1.5; margin: 4px 0 12px; }
-.text-out .v-grid .jp { font-size: 17px; }
-.t-tr { font-size: 14.5px; padding-bottom: 8px; border-bottom: 1px dashed var(--border); }
-.t-tr.none { color: var(--muted); font-style: italic; }
+.t-jp { margin: 0; font-size: var(--jp-size); line-height: 2.1; }
+.t-tr { margin: 8px 0 14px; padding-left: 12px; border-left: 3px solid var(--accent); font-size: 16px; line-height: 1.5; }
+.t-tr em { color: var(--muted); }
+.t-tr .ph { font-weight: 600; }
+.t-bar { display: flex; align-items: center; gap: 8px; }
+.t-bar .details.on, .t-bar .pick.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.t-bar .pick { padding: 7px 10px; }
+/* A word and its pair in the other language: the rest fades. */
+.ph { cursor: pointer; border-radius: 4px; }
+.t-line .t-jp > *, .t-line .t-tr > span { transition: opacity .15s; }
+.t-line.dim :is(.t-jp, .t-tr) > :not(.hit, button) { opacity: .4; }
+.ph.hit { --hit: color-mix(in srgb, #ffc93c 48%, var(--surface)); background: var(--hit); box-shadow: 0 0 0 3px var(--hit); }
+.t-pop { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); line-height: 1.5; }
+.t-pop small, .ph-row small { display: block; color: var(--muted); font-size: 13px; }
+.t-line .vocab { margin: 12px 0 0; }
+.ph-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.ph-row:last-child { border-bottom: none; }
+.ph-word { font-size: 19px; }
+.ph-reading { margin-left: 10px; color: var(--muted); font-size: 13px; }
+.ph-meaning { font-weight: 600; font-size: 15px; }
 
 /* ---------- settings: section list + one section ---------- */
 .cfg { display: grid; grid-template-columns: 220px minmax(0, 680px); gap: 24px; align-items: start; }
@@ -359,6 +372,10 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .models li.active, .models li.active:hover { border-color: var(--ring); background: var(--accent-soft); }
 .models .meta { color: var(--muted); font-size: 12px; }
 .models .actions { display: flex; gap: 6px; }
+.models .meta.own { overflow-wrap: anywhere; }
+.model-ask { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.model-ask button { justify-content: flex-start; text-align: left; padding: 12px 14px; }
+.model-ask small { display: block; font-weight: 400; opacity: .85; margin-top: 2px; }
 .models .actions button { padding: 5px 12px; }
 .models progress { grid-column: 1 / -1; width: 100%; height: 6px; accent-color: var(--accent); }
 
@@ -547,11 +564,7 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   main:has(.panel.has-sel) { padding-bottom: calc(var(--nav-h) + 150px + var(--sa-bottom)); }
   body:has(.panel.has-sel) .toast { bottom: calc(var(--nav-h) + 140px + var(--sa-bottom)); }
   .ex .sentence { font-size: calc(var(--jp-size) - 2px); }
-  .text-out { padding: 12px; font-size: calc(var(--jp-size) - 2px); }
-  .text-out .t-line p { flex-wrap: wrap; }
-  .text-out .t-line p > span { flex: 1 1 calc(100% - 52px); min-width: 0; }
-  .text-out .t-line p > .details, .text-out .t-line p > .pick { line-height: 1.4; margin-top: -10px; }
-  .text-out .t-line { padding-bottom: 6px; border-bottom: 1px dashed var(--border); margin-bottom: 8px; }
+  .t-line { padding: 12px; }
   .settings label.inline { align-items: flex-start; }
   .decks th, .decks td { padding: 8px 6px; }
   .decks .total { display: block; margin-left: 0; }

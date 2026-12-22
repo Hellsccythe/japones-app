@@ -5,6 +5,11 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Aba Texto com a tradução ligada às palavras**: cada frase mostra a tradução completa logo embaixo, com as mesmas cores do japonês. Toque numa palavra (ou passe o mouse) para ver o par dela na outra língua.
+- **Palavras inteiras nos Detalhes**: 決まっていない aparece como está na frase, com o que significa ali, de onde vem (決まる), o que cada terminação faz e o significado do dicionário em inglês. A tradução fica guardada: abrir o mesmo texto de novo não chama a IA outra vez.
+- **Usar uma IA que você já baixou**: em Ajustes › IA, escolha um arquivo .gguf do aparelho. No PC dá para usar de onde está ou copiar para o app; no celular ele é copiado.
+- **Leitura de 行って**: agora sai como いって (ir) quando não é おこなって (fazer).
+
 ## [0.4.8]
 
 - **Capa nos decks**: toque no ícone do deck (a letra) para escolher uma foto, neste app e nos decks do Anki/AnkiDroid. A capa fica guardada pelo número do deck, então continua mesmo se você renomear o deck, e entra no backup dos decks.

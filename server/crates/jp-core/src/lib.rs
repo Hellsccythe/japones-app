@@ -97,7 +97,7 @@ impl Analyzer {
             .segment(Cow::Borrowed(text))
             .map_err(|e| Error::Lindera(e.to_string()))?;
 
-        Ok(tokens
+        let mut morphs: Vec<Morph> = tokens
             .iter_mut()
             .map(|t| {
                 let surface = t.surface.to_string();
@@ -116,7 +116,9 @@ impl Analyzer {
                     surface,
                 }
             })
-            .collect())
+            .collect();
+        fix_itte(&mut morphs);
+        Ok(morphs)
     }
 
     /// Dictionary forms of every content word in `text`, in order.
@@ -179,6 +181,19 @@ impl Analyzer {
     }
 }
 
+/// 行って is いって (行く, to go) or おこなって (行う, to do), and IPADIC sometimes
+/// picks the rarer one. You do something: without を right before it, it's going.
+fn fix_itte(morphs: &mut [Morph]) {
+    for i in 0..morphs.len() {
+        let object = i > 0 && morphs[i - 1].surface == "を";
+        let m = &mut morphs[i];
+        if m.surface == "行っ" && m.base == "行う" && !object {
+            m.base = "行く".into();
+            m.reading = Some("いっ".into());
+        }
+    }
+}
+
 /// Furigana of a single morpheme (readings only on kanji runs).
 fn morph_segments(m: &Morph) -> Vec<Segment> {
     match &m.reading {
@@ -198,6 +213,14 @@ mod tests {
         let a = Analyzer::new().unwrap();
         let lemmas = a.lemmas("昨日、寿司を食べました。").unwrap();
         assert!(lemmas.contains(&"食べる".to_string()), "{lemmas:?}");
+    }
+
+    #[test]
+    fn going_is_not_read_as_doing() {
+        let a = Analyzer::new().unwrap();
+        assert!(a.to_kana("自転車で行って").unwrap().ends_with("いって"));
+        assert!(a.lemmas("自転車で行って、着きます。").unwrap().contains(&"行く".to_string()));
+        assert!(a.to_kana("調査を行って").unwrap().ends_with("おこなって"));
     }
 
     #[test]

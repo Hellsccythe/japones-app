@@ -1,6 +1,6 @@
 // "Configurações" tab: settings sections, AI models, voices and data import.
 
-import { $, invoke, listen, dialog, toast, busy, escapeHtml, gb } from './api.js';
+import { $, invoke, listen, dialog, toast, busy, escapeHtml, gb, isAndroid } from './api.js';
 import { refreshStatus } from './status.js';
 import { applyTheme } from './theme.js';
 import { styleOf, themeFor } from './style-rules.js';
@@ -159,14 +159,72 @@ function showProvider() {
   $('#openrouterBox').classList.toggle('hidden', p !== 'openrouter');
 }
 
+const deleteQuestion = (own) =>
+  own === 'place'
+    ? 'Tirar esta IA da lista? O arquivo continua onde está.'
+    : own === 'copy'
+      ? 'Apagar a cópia desta IA que está no app? O arquivo original não é mexido.'
+      : 'Apagar este modelo do aparelho? Será preciso baixar de novo para usá-lo.';
+
+/** A row for an AI file the person already had. */
+function ownModelHtml(m, active) {
+  const where = m.copied ? 'copiada para o app' : `em ${m.own_path}`;
+  const meta = m.downloaded ? `${gb(m.size)} · ${where}` : `arquivo não encontrado ${where}`;
+  return `<li class="${active ? 'active' : ''}">
+      <input type="radio" name="local_model" value="${m.id}"${active ? ' checked' : ''}>
+      <div><strong>${escapeHtml(m.name)}</strong>
+        <div class="meta own">Sua IA · ${escapeHtml(meta)}</div></div>
+      <div class="actions"><button type="button" class="secondary" data-delete="${m.id}" data-own="${m.copied ? 'copy' : 'place'}">${m.copied ? 'Apagar' : 'Tirar da lista'}</button></div>
+    </li>`;
+}
+
+/** Asks whether to use the file where it is or copy it: 'place', 'copy' or null. */
+function askWhere(path) {
+  $('#modelAskFile').textContent = path.split(/[\\/]/).pop();
+  $('#modelAsk').classList.remove('hidden');
+  return new Promise((resolve) => {
+    const answer = (value) => () => {
+      $('#modelAsk').classList.add('hidden');
+      resolve(value);
+    };
+    $('#modelInPlace').onclick = answer('place');
+    $('#modelCopy').onclick = answer('copy');
+    $('#modelAskClose').onclick = answer(null);
+  });
+}
+
+/** Registers an AI (GGUF) the person already downloaded, and picks it. */
+async function addOwnModel() {
+  // Android doesn't know the .gguf type, so there the file list isn't filtered.
+  const filters = isAndroid ? undefined : [{ name: 'Modelo de IA', extensions: ['gguf'] }];
+  const path = await dialog.open({ multiple: false, filters });
+  if (!path) return;
+  // Android only lends the file, so the app needs its own copy.
+  const where = isAndroid ? 'copy' : await askWhere(path);
+  if (!where) return;
+  const state = $('#modelAddState');
+  state.textContent = 'Copiando a IA para o app…';
+  state.classList.toggle('hidden', where !== 'copy');
+  try {
+    const id = await invoke('add_model', { path, copy: where === 'copy' });
+    await saveSettingsNow({ llm_provider: 'local', local_model: id });
+    await renderModels(id);
+    toast('IA adicionada e escolhida.');
+    refreshStatus();
+  } finally {
+    state.classList.add('hidden');
+  }
+}
+
 /** Model ids with a download running in this window. */
 const downloading = new Set();
 
-export async function renderModels() {
+export async function renderModels(picked) {
   const models = await invoke('models');
-  const current = form().elements.local_model?.value || loaded.local_model;
+  const current = picked || form().elements.local_model?.value || loaded.local_model;
   $('#models').innerHTML = models
     .map((m) => {
+      if (m.own_path) return ownModelHtml(m, m.id === current);
       const state = m.downloaded
         ? 'baixado'
         : m.partial_bytes
@@ -302,14 +360,21 @@ export function init() {
         await renderModels();
         refreshStatus();
       }
-    } else if (del && (await dialog.ask('Apagar este modelo do aparelho? Será preciso baixar de novo para usá-lo.', { kind: 'warning', okLabel: 'Sim', cancelLabel: 'Não' }))) {
+    } else if (del && (await dialog.ask(deleteQuestion(e.target.dataset.own), { kind: 'warning', okLabel: 'Sim', cancelLabel: 'Não' }))) {
       await invoke('delete_model', { id: del }).catch((err) => toast(String(err), true));
       await renderModels();
       refreshStatus();
     }
   });
 
+  $('#modelAdd').addEventListener('click', (e) => busy(e.currentTarget, addOwnModel));
+
   listen('model-progress', ({ payload: p }) => {
+    if (p.id === 'own') {
+      const percent = p.total ? ` (${Math.floor((p.done * 100) / p.total)}%)` : '';
+      $('#modelAddState').textContent = `Copiando a IA para o app: ${gb(p.done)}${p.total ? ` de ${gb(p.total)}` : ''}${percent}`;
+      return;
+    }
     const bar = $(`#prog-${p.id}`);
     if (bar) bar.value = p.done;
     const state = $(`#state-${p.id}`);

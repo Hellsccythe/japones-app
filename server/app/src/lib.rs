@@ -69,8 +69,20 @@ async fn translate_vocabulary(engine: State<'_, Engine>, entries: Vec<VocabEntry
 }
 
 #[tauri::command]
-async fn translate_sentence(engine: State<'_, Engine>, text: String) -> CmdResult<String> {
-    engine.translate_sentence(&text).await.map_err(err)
+async fn translate_sentence(engine: State<'_, Engine>, text: String, fresh: Option<bool>) -> CmdResult<String> {
+    engine.translate_sentence(&text, fresh.unwrap_or(false)).await.map_err(err)
+}
+
+/// The words of a sentence as they stand in it, for the "Texto" tab.
+#[tauri::command]
+fn phrases(engine: State<'_, Engine>, text: String) -> CmdResult<Vec<engine::Phrase>> {
+    engine.phrases(&text).map_err(err)
+}
+
+/// Which words of `translation` stand for each phrase of `text`.
+#[tauri::command]
+async fn link_translation(engine: State<'_, Engine>, text: String, translation: String) -> CmdResult<engine::LinkedTranslation> {
+    engine.link_translation(&text, &translation).await.map_err(err)
 }
 
 #[tauri::command]
@@ -338,6 +350,39 @@ async fn download_model(app: tauri::AppHandle, engine: State<'_, Engine>, id: St
         .map_err(err)
 }
 
+/// The name of a picked file. An Android URI often ends in its path
+/// (`primary%3ADownload%2Fmodelo.gguf`), but may be just a number.
+fn file_name(path: &FilePath) -> String {
+    let text = match path {
+        FilePath::Path(p) => p.to_string_lossy().into_owned(),
+        FilePath::Url(u) => u.as_str().replace("%2F", "/").replace("%3A", ":").replace("%20", " "),
+    };
+    text.rsplit(['/', '\\', ':']).next().unwrap_or_default().to_string()
+}
+
+/// Registers an AI file (GGUF) the person already has and returns its id. `copy`
+/// brings it into the app, with `model-progress` events under the id "own"; a
+/// file Android only lends as a URI is always copied.
+#[tauri::command]
+async fn add_model(app: tauri::AppHandle, path: FilePath, copy: bool) -> CmdResult<String> {
+    let handle = app.clone();
+    blocking(app, move |engine| {
+        let local = local_path(&path);
+        if let (Some(p), false) = (&local, copy) {
+            return engine.add_model_in_place(p);
+        }
+        let mut opts = OpenOptions::new();
+        opts.read(true);
+        let name = file_name(&path);
+        let file = handle.fs().open(path, opts)?;
+        let total = file.metadata().map_or(0, |m| m.len());
+        engine.add_model_copy(file, &name, |done| {
+            let _ = handle.emit("model-progress", DownloadProgress { id: "own".into(), done, total });
+        })
+    })
+    .await
+}
+
 #[tauri::command]
 fn delete_model(engine: State<'_, Engine>, id: String) -> CmdResult<()> {
     engine.delete_model(&id).map_err(err)
@@ -480,6 +525,8 @@ pub fn run() {
             vocabulary,
             translate_vocabulary,
             translate_sentence,
+            phrases,
+            link_translation,
             word_info,
             corpus_examples,
             generated_examples,
@@ -508,6 +555,7 @@ pub fn run() {
             cancel_downloads,
             models,
             download_model,
+            add_model,
             delete_model,
             voice_status,
             download_voice_pack,

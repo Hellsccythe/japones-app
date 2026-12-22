@@ -18,7 +18,7 @@ use llama_cpp_2::model::{LlamaChatMessage, LlamaModel};
 use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::data::LlamaTokenData;
 use llama_cpp_2::token::data_array::LlamaTokenDataArray;
-use sentences::{prompt, translate_prompt, vocab_prompt, Example, GenerateRequest};
+use sentences::{link_prompt, prompt, translate_prompt, vocab_prompt, Example, GenerateRequest};
 
 pub use catalog::{find, ModelInfo, DEFAULT_ID, MODELS};
 
@@ -91,6 +91,15 @@ impl LocalLlm {
         // Roughly three tokens per Japanese character is plenty for the translation.
         let out = self.complete(&text, &grammar, 60 + 3 * sentence.chars().count())?;
         Ok(translate_prompt::parse(&out)?)
+    }
+
+    /// `(meaning here, matching words of the translation)` for each `(word, gloss)`. Blocking.
+    pub fn link_words(&self, sentence: &str, translation: &str, words: &[(String, String)], language: &str) -> Result<Vec<(String, String)>> {
+        let _guard = self.busy.lock().unwrap();
+        let text = self.format_prompt(link_prompt::SYSTEM, &link_prompt::user_prompt(sentence, translation, words, language))?;
+        let grammar = llama_cpp_2::json_schema_to_grammar(&link_prompt::schema(Some(words.len())).to_string())?;
+        let out = self.complete(&text, &grammar, 60 + 70 * words.len())?;
+        Ok(link_prompt::parse(&out, words.len())?)
     }
 
     fn format_prompt(&self, system: &str, user: &str) -> Result<String> {

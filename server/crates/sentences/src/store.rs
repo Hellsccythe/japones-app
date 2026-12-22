@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS links (jpn_id INTEGER NOT NULL, trans_id INTEGER NOT 
 CREATE TABLE IF NOT EXISTS lemma_index (lemma TEXT NOT NULL, sentence_id INTEGER NOT NULL, PRIMARY KEY (lemma, sentence_id)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS sentences_lang ON sentences(lang);
 CREATE TABLE IF NOT EXISTS vocab_gloss (base TEXT NOT NULL, reading TEXT NOT NULL, lang TEXT NOT NULL, gloss TEXT NOT NULL, PRIMARY KEY (base, reading, lang)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS line_translation (text TEXT NOT NULL, lang TEXT NOT NULL, translation TEXT NOT NULL, links TEXT NOT NULL DEFAULT '', PRIMARY KEY (text, lang)) WITHOUT ROWID;
 ";
 
 impl Store {
@@ -185,6 +186,34 @@ impl Store {
         Ok(out)
     }
 
+    /// The AI translation already made for a line, and its word links (JSON, "" when not made yet).
+    pub fn line_translation(&self, text: &str, lang: &str) -> Result<Option<(String, String)>> {
+        Ok(self
+            .conn
+            .query_row("SELECT translation, links FROM line_translation WHERE text = ?1 AND lang = ?2", params![text, lang], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()?)
+    }
+
+    /// Keeps a new translation; the links of the old one go away with it.
+    pub fn save_line_translation(&self, text: &str, lang: &str, translation: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO line_translation (text, lang, translation) VALUES (?1, ?2, ?3)",
+            params![text, lang, translation],
+        )?;
+        Ok(())
+    }
+
+    /// Keeps the word links, if `translation` is still the one saved.
+    pub fn save_line_links(&self, text: &str, lang: &str, translation: &str, links: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE line_translation SET links = ?4 WHERE text = ?1 AND lang = ?2 AND translation = ?3",
+            params![text, lang, translation, links],
+        )?;
+        Ok(())
+    }
+
     /// Saves `(base, reading, gloss)` rows; empty glosses are skipped.
     pub fn save_glosses(&mut self, rows: &[(String, String, String)], lang: &str) -> Result<()> {
         let tx = self.conn.transaction()?;
@@ -204,6 +233,23 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_line_keeps_its_translation_and_links() {
+        let dir = std::env::temp_dir().join(format!("jp-store-line-{}", std::process::id()));
+        let s = Store::open(&dir.join("t.db")).unwrap();
+        assert_eq!(s.line_translation("猫です。", "português").unwrap(), None);
+        s.save_line_translation("猫です。", "português", "É um gato.").unwrap();
+        s.save_line_links("猫です。", "português", "É um gato.", "[1]").unwrap();
+        assert_eq!(s.line_translation("猫です。", "português").unwrap(), Some(("É um gato.".into(), "[1]".into())));
+        assert_eq!(s.line_translation("猫です。", "english").unwrap(), None);
+        // A new translation drops the links; late links of the old one don't come back.
+        s.save_line_translation("猫です。", "português", "Um gato.").unwrap();
+        s.save_line_links("猫です。", "português", "É um gato.", "[1]").unwrap();
+        assert_eq!(s.line_translation("猫です。", "português").unwrap(), Some(("Um gato.".into(), String::new())));
+        drop(s);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn finds_conjugated_forms_with_translation() {
