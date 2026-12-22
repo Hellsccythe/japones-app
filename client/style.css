@@ -466,7 +466,6 @@ button.deck-cover:hover:not(:disabled) { filter: none; box-shadow: 0 0 0 3px var
 .card-rows { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; border-radius: 16px; background: var(--surface); box-shadow: 0 1px 5px rgb(0 0 0 / .08); }
 .card-rows li + li { border-top: 1px solid var(--border); }
 .card-rows .empty { padding: 32px 16px; text-align: center; color: var(--muted); }
-.card-rows .more { width: 100%; padding: 14px; color: var(--accent); }
 button.card-row { width: 100%; justify-content: flex-start; gap: 12px; padding: 11px 14px; border: none; border-radius: 0; background: none; color: var(--text); text-align: left; font-weight: 400; }
 button.card-row:hover:not(:disabled) { background: var(--surface-2); filter: none; }
 button.card-row.on { background: var(--accent-soft); }
@@ -475,6 +474,8 @@ button.card-row.on { background: var(--accent-soft); }
 .card-text small { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tick { display: none; flex: none; width: 24px; height: 24px; border: 2px solid var(--border); border-radius: 7px; place-items: center; color: var(--on-accent); }
 .selecting .tick { display: grid; }
+.tick .ic { visibility: hidden; }
+.on .tick .ic { visibility: visible; }
 .on .tick { background: var(--accent); border-color: var(--accent); }
 .cards-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
 .cards-bar.hidden { display: none; }

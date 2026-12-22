@@ -7,12 +7,13 @@ import { openAddCards } from './add-cards.js';
 import { ankiRow, appRow, filterRows, editable } from './card-rows.js';
 import { icon } from './icons.js';
 
-const PAGE = 100; // rows drawn at a time: a deck may have thousands
+const PAGE = 40; // rows drawn at a time, more as you scroll: a deck may have thousands
 
 let deck = null; // { id, name, dest: 'app' | 'anki', hasSubs, done }
 let rows = [];
 let kind = 'all';
-let shownRows = PAGE;
+let found = []; // the rows that pass the search and filter
+let drawn = 0; // how many of them are on the page
 let selecting = false;
 const picked = new Set();
 let editing = null;
@@ -22,26 +23,48 @@ const errorToast = (err) => toast(isAnki() ? ankiMessage(err).text : String(err)
 const cards = (n) => `${n} ${n === 1 ? 'card' : 'cards'}`;
 const field = (row, name) => row.fields.find((f) => f.name === name)?.value ?? '';
 
-function paint() {
-  const found = filterRows(rows, { query: $('#deckCardsSearch').value, kind });
+function rowHtml(r) {
+  const on = picked.has(r.id);
+  return `<li><button type="button" class="card-row${on ? ' on' : ''}" data-id="${r.id}"${selecting ? ` aria-pressed="${on}"` : ''}>
+      <span class="tick">${icon('check', 15)}</span>
+      <span class="card-text"><span class="jp">${escapeHtml(r.front) || '(sem texto)'}</span><small>${escapeHtml(r.back)}</small></span></button></li>`;
+}
+
+/** Adds the next rows at the end of the list. */
+function drawMore() {
+  const next = found.slice(drawn, drawn + PAGE);
+  drawn += next.length;
+  if (next.length) $('#deckCardsList').insertAdjacentHTML('beforeend', next.map(rowHtml).join(''));
+}
+
+/** The count and buttons of the selection. */
+function paintBar() {
+  $('#deckCardsCount').textContent = cards(picked.size);
+  document.querySelectorAll('#deckCardsBar [data-act]').forEach((b) => (b.disabled = !picked.size));
+}
+
+/** Draws the list again; `keep` leaves it as long, and so scrolled, as it was. */
+function paint({ keep = false } = {}) {
+  const wanted = keep ? drawn : 0;
+  const list = $('#deckCardsList');
+  const at = keep ? list.scrollTop : 0;
+  found = filterRows(rows, { query: $('#deckCardsSearch').value, kind });
   $('#deckCards').classList.toggle('selecting', selecting);
   $('#deckCardsSelect').textContent = selecting ? 'Cancelar' : 'Selecionar';
   $('#deckCardsSelect').classList.toggle('hidden', !rows.length);
   $('#deckCardsBar').classList.toggle('hidden', !selecting);
-  $('#deckCardsCount').textContent = cards(picked.size);
-  document.querySelectorAll('#deckCardsBar [data-act]').forEach((b) => (b.disabled = !picked.size));
+  paintBar();
   document.querySelectorAll('#deckCardsKinds button').forEach((b) => b.classList.toggle('on', b.dataset.kind === kind));
-  $('#deckCardsList').innerHTML = found.length
-    ? found
-        .slice(0, shownRows)
-        .map((r) => {
-          const on = picked.has(r.id);
-          return `<li><button type="button" class="card-row${on ? ' on' : ''}" data-id="${r.id}"${selecting ? ` aria-pressed="${on}"` : ''}>
-            <span class="tick">${on ? icon('check', 15) : ''}</span>
-            <span class="card-text"><span class="jp">${escapeHtml(r.front) || '(sem texto)'}</span><small>${escapeHtml(r.back)}</small></span></button></li>`;
-        })
-        .join('') + (found.length > shownRows ? `<li><button type="button" class="link more">Mostrar mais (${found.length - shownRows})</button></li>` : '')
-    : `<li class="empty">${rows.length ? 'Nenhum card com esse filtro.' : deck.hasSubs ? 'Os cards deste deck estão nos subdecks. Abra cada um pelos três pontinhos.' : 'Este deck ainda não tem cards.'}</li>`;
+  const none = rows.length
+    ? 'Nenhum card com esse filtro.'
+    : deck.hasSubs
+      ? 'Os cards deste deck estão nos subdecks. Abra cada um pelos três pontinhos.'
+      : 'Este deck ainda não tem cards.';
+  list.innerHTML = found.length ? '' : `<li class="empty">${none}</li>`;
+  drawn = 0;
+  do drawMore();
+  while (drawn < wanted && drawn < found.length);
+  list.scrollTop = at;
 }
 
 /** Sorts the rows into sentences and words the first time a filter needs it. */
@@ -61,7 +84,7 @@ async function load() {
   if (kind === 'sentences' || kind === 'words') await tellSentences();
   for (const id of picked) if (!rows.some((r) => r.id === id)) picked.delete(id);
   $('#deckCardsSearch').placeholder = `Buscar ${rows.length === 1 ? 'no card' : `nos ${rows.length} cards`}`;
-  paint();
+  paint({ keep: true });
 }
 
 const reload = () => load().catch(errorToast);
@@ -71,7 +94,7 @@ export async function openDeckCards(target, done = () => {}) {
   deck = { ...target, done };
   rows = [];
   kind = 'all';
-  shownRows = PAGE;
+  drawn = 0;
   selecting = false;
   picked.clear();
   $('#deckCardsName').textContent = deck.name.split('::').pop();
@@ -192,37 +215,35 @@ export function init() {
     if (!selecting) return close();
     selecting = false; // one step back: out of the selection first
     picked.clear();
-    paint();
+    paint({ keep: true });
   });
   $('#deckCardsAdd').addEventListener('click', () => openAddCards(deck.name, deck.dest, reload));
   $('#deckCardsSelect').addEventListener('click', () => {
     selecting = !selecting;
     picked.clear();
-    paint();
+    paint({ keep: true });
   });
-  $('#deckCardsSearch').addEventListener('input', () => {
-    shownRows = PAGE;
-    paint();
-  });
+  $('#deckCardsSearch').addEventListener('input', () => paint());
+  $('#deckCardsList').addEventListener('scroll', (e) => {
+    const { scrollTop, clientHeight, scrollHeight } = e.target;
+    if (scrollTop + clientHeight * 2 > scrollHeight) drawMore();
+  }, { passive: true });
   $('#deckCardsKinds').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-kind]');
     if (!b) return;
     kind = b.dataset.kind;
-    shownRows = PAGE;
     if (kind === 'sentences' || kind === 'words') await tellSentences().catch(errorToast);
     paint();
   });
   $('#deckCardsList').addEventListener('click', (e) => {
-    if (e.target.closest('.more')) {
-      shownRows += PAGE;
-      return paint();
-    }
     const b = e.target.closest('[data-id]');
     if (!b) return;
     const id = Number(b.dataset.id);
     if (!selecting) return openEdit(rows.find((r) => r.id === id));
     if (!picked.delete(id)) picked.add(id);
-    paint();
+    b.classList.toggle('on', picked.has(id));
+    b.setAttribute('aria-pressed', String(picked.has(id)));
+    paintBar();
   });
   $('#deckCardsBar').addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
