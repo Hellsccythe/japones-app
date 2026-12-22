@@ -76,7 +76,7 @@ impl<B: Bridge> AnkiDroid<B> {
     }
 
     /// AnkiDroid is installed and this app may use it.
-    async fn check_access(&self) -> Result<()> {
+    pub(crate) async fn check_access(&self) -> Result<()> {
         let status = self.call("status", json!({})).await?;
         if status["installed"] != true {
             return Err(Error::DroidMissing);
@@ -133,7 +133,7 @@ impl<B: Bridge> AnkiDroid<B> {
     }
 
     /// The id of `name`, creating the deck if it doesn't exist.
-    async fn deck_id(&self, name: &str) -> Result<i64> {
+    pub(crate) async fn deck_id(&self, name: &str) -> Result<i64> {
         let rows = self.query("decks", None, &[]).await?;
         if let Some(row) = rows.iter().find(|r| text(r, "deck_name") == name) {
             return number(row, "deck_id");
@@ -184,7 +184,7 @@ impl<B: Bridge> AnkiDroid<B> {
         Ok(added)
     }
 
-    async fn call(&self, command: &str, args: Value) -> Result<Value> {
+    pub(crate) async fn call(&self, command: &str, args: Value) -> Result<Value> {
         // A provider stuck behind AnkiDroid's own work must not freeze the screen.
         match tokio::time::timeout(self.timeout, self.bridge.call(command, args)).await {
             Ok(reply) => reply.map_err(failure),
@@ -202,7 +202,7 @@ impl<B: Bridge> AnkiDroid<B> {
         }
     }
 
-    async fn query(&self, path: &str, selection: Option<&str>, args: &[String]) -> Result<Vec<Value>> {
+    pub(crate) async fn query(&self, path: &str, selection: Option<&str>, args: &[String]) -> Result<Vec<Value>> {
         let mut reply = self.call("query", json!({"path": path, "selection": selection, "args": args})).await?;
         match reply["rows"].take() {
             Value::Array(rows) => Ok(rows),
@@ -289,21 +289,25 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
     async fn answer(&self, id: i64, ease: u8) -> Result<Answered> {
         // Held until the answer is sent: AnkiDroid would record it twice.
         let mut state = self.state.lock().await;
-        let Some(turn) = self.turn(state.deck).await? else { return Ok(Answered::CardChanged) };
-        let (note_id, ord) = (number(&turn, "note_id")?, number(&turn, "ord")?);
-        if card_id(note_id, ord) != id {
-            return Ok(Answered::CardChanged);
-        }
-        let shown = state.shown.filter(|s| s.card == id);
-        // The same card can be next again after being answered in AnkiDroid.
-        if let Some(before) = shown.and_then(|s| s.reps) {
+        // What counts is the card on screen, not the next one in AnkiDroid's queue:
+        // a learning card that comes due meanwhile takes the front of it.
+        let Some(shown) = state.shown.filter(|s| s.card == id) else { return Ok(Answered::CardChanged) };
+        let (note_id, ord) = (id / 1000, id % 1000);
+        if let Some(before) = shown.reps {
+            // Answered in AnkiDroid itself since it was shown here.
             if self.reps(note_id, ord).await?.is_some_and(|now| now != before) {
                 return Ok(Answered::CardChanged);
             }
         }
-        let took = shown.map_or(0, |s| s.since.elapsed().as_millis() as u64);
+        let took = shown.since.elapsed().as_millis() as u64;
         let done = self.call("answer", json!({"noteId": note_id, "ord": ord, "ease": ease, "tookMs": took})).await?;
-        if done["updated"].as_u64().unwrap_or(0) == 0 {
+        // The provider says "updated" even when its scheduler refused the answer;
+        // a recorded one always adds a review to the card.
+        let recorded = match shown.reps {
+            Some(before) => self.reps(note_id, ord).await?.is_none_or(|now| now != before),
+            None => true,
+        };
+        if done["updated"].as_u64().unwrap_or(0) == 0 || !recorded {
             return Err(Error::Droid("não gravou a resposta".into()));
         }
         state.shown = None;
@@ -352,15 +356,17 @@ mod tests {
             if self.hang == Some(command) {
                 std::future::pending::<()>().await;
             }
-            (self.reply)(command, &args).unwrap_or_else(|| Ok(usual(command, &args)))
+            // Each answer counts one more review of the card.
+            let answers = self.log.lock().unwrap().iter().filter(|(c, _)| c == "answer").count();
+            (self.reply)(command, &args).unwrap_or_else(|| Ok(usual(command, &args, 1 + answers)))
         }
     }
 
     /// What AnkiDroid 2.25.3 answered in the emulator.
-    fn usual(command: &str, args: &Value) -> Value {
+    fn usual(command: &str, args: &Value, reps: usize) -> Value {
         let path = args["path"].as_str().unwrap_or_default();
         if args["projection"].is_array() {
-            return json!({"rows": [{"reps": "1"}]});
+            return json!({"rows": [{"reps": reps.to_string()}]});
         }
         match (command, path) {
             ("status", _) => json!({"installed": true, "granted": true}),
@@ -448,9 +454,35 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn answer_skips_a_card_that_left_the_turn() {
+    async fn a_learning_card_that_comes_due_meanwhile_does_not_lose_the_answer() {
+        // The card on screen is a review; a 1-minute card comes due and takes the front of the queue.
+        let due = Arc::new(Mutex::new(false));
+        let flag = due.clone();
+        let (d, log) = droid_with(move |_, a| {
+            (a["path"] == "schedule" && *flag.lock().unwrap())
+                .then(|| Ok(json!({"rows": [{"note_id": "99", "ord": "0", "button_count": "4", "next_review_times": "[]"}]})))
+        });
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        *due.lock().unwrap() = true;
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+        assert_eq!(calls(&log, "answer")[0]["noteId"].as_i64(), Some(NOTE));
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_ankidroid_only_says_it_recorded_is_an_error() {
+        // Its provider answers "updated" even when the scheduler refused.
+        let (d, _) = droid_with(|_, a| a["projection"].is_array().then(|| Ok(json!({"rows": [{"reps": "4"}]}))));
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        assert_eq!(d.answer(CARD, 3).await.unwrap_err().to_string(), "AnkiDroid: não gravou a resposta");
+    }
+
+    #[tokio::test]
+    async fn answer_skips_a_card_that_is_not_on_screen() {
         let (d, log) = droid();
         d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
         assert!(matches!(d.answer(CARD + 1, 3).await.unwrap(), Answered::CardChanged));
         assert!(calls(&log, "answer").is_empty());
     }
@@ -459,6 +491,7 @@ mod tests {
     async fn an_answer_ankidroid_ignores_is_an_error() {
         let (d, _) = droid_with(|c, _| (c == "answer").then(|| Ok(json!({"updated": 0}))));
         d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
         let err = d.answer(CARD, 3).await.unwrap_err();
         assert_eq!(err.to_string(), "AnkiDroid: não gravou a resposta");
     }
@@ -482,6 +515,7 @@ mod tests {
         let flag = revoked.clone();
         let (d, log) = droid_with(move |c, _| (c == "query" && *flag.lock().unwrap()).then(|| Err("permission".into())));
         d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
         *revoked.lock().unwrap() = true;
         assert!(matches!(d.answer(CARD, 3).await, Err(Error::DroidPermission)));
         assert!(calls(&log, "answer").is_empty());
@@ -514,7 +548,8 @@ mod tests {
         // "Again" in AnkiDroid with nothing else due: the same card is next, reviewed once more.
         let reps = Arc::new(Mutex::new(1));
         let now = reps.clone();
-        let (d, log) = droid_with(move |_, a| {
+        let (d, log) = droid_with(move |c, a| {
+            *now.lock().unwrap() += i32::from(c == "answer");
             a["projection"].is_array().then(|| Ok(json!({"rows": [{"reps": now.lock().unwrap().to_string()}]})))
         });
         d.start_review("Japonês").await.unwrap();

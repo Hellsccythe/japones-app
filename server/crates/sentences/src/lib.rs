@@ -1,6 +1,7 @@
 //! Example sentences for a word: real sentences from the Tatoeba corpus
 //! (indexed by lemma, so conjugated forms match) and LLM-generated ones.
 
+pub mod link_prompt;
 pub mod llm;
 pub mod openrouter;
 pub mod prompt;

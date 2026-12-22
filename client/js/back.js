@@ -8,7 +8,7 @@ import { showHome } from './home.js';
 const shown = (el) => !!el && el.getClientRects().length > 0;
 const click = (sel) => $(sel)?.click();
 
-const CLOSE = '#sendClose, #setupClose, #quickClose, #closeLicenses, #addCardsClose, #coverClose';
+const CLOSE = '#sendClose, #setupClose, #quickClose, #closeLicenses, #addCardsClose, #coverClose, #modelAskClose, #deckCardsClose, #deckMenuClose, #cardEditClose, #moveCardsClose';
 
 /** The open window on top, if any (the exit question aside). */
 function topOverlay() {

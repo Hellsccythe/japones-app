@@ -69,8 +69,25 @@ async fn translate_vocabulary(engine: State<'_, Engine>, entries: Vec<VocabEntry
 }
 
 #[tauri::command]
-async fn translate_sentence(engine: State<'_, Engine>, text: String) -> CmdResult<String> {
-    engine.translate_sentence(&text).await.map_err(err)
+async fn translate_sentence(engine: State<'_, Engine>, text: String, fresh: Option<bool>) -> CmdResult<String> {
+    engine.translate_sentence(&text, fresh.unwrap_or(false)).await.map_err(err)
+}
+
+#[tauri::command]
+async fn are_sentences(app: tauri::AppHandle, texts: Vec<String>) -> CmdResult<Vec<bool>> {
+    blocking(app, move |e| e.are_sentences(&texts)).await
+}
+
+/// The words of a sentence as they stand in it, for the "Texto" tab.
+#[tauri::command]
+fn phrases(engine: State<'_, Engine>, text: String) -> CmdResult<Vec<engine::Phrase>> {
+    engine.phrases(&text).map_err(err)
+}
+
+/// Which words of `translation` stand for each phrase of `text`.
+#[tauri::command]
+async fn link_translation(engine: State<'_, Engine>, text: String, translation: String) -> CmdResult<engine::LinkedTranslation> {
+    engine.link_translation(&text, &translation).await.map_err(err)
 }
 
 #[tauri::command]
@@ -338,6 +355,39 @@ async fn download_model(app: tauri::AppHandle, engine: State<'_, Engine>, id: St
         .map_err(err)
 }
 
+/// The name of a picked file. An Android URI often ends in its path
+/// (`primary%3ADownload%2Fmodelo.gguf`), but may be just a number.
+fn file_name(path: &FilePath) -> String {
+    let text = match path {
+        FilePath::Path(p) => p.to_string_lossy().into_owned(),
+        FilePath::Url(u) => u.as_str().replace("%2F", "/").replace("%3A", ":").replace("%20", " "),
+    };
+    text.rsplit(['/', '\\', ':']).next().unwrap_or_default().to_string()
+}
+
+/// Registers an AI file (GGUF) the person already has and returns its id. `copy`
+/// brings it into the app, with `model-progress` events under the id "own"; a
+/// file Android only lends as a URI is always copied.
+#[tauri::command]
+async fn add_model(app: tauri::AppHandle, path: FilePath, copy: bool) -> CmdResult<String> {
+    let handle = app.clone();
+    blocking(app, move |engine| {
+        let local = local_path(&path);
+        if let (Some(p), false) = (&local, copy) {
+            return engine.add_model_in_place(p);
+        }
+        let mut opts = OpenOptions::new();
+        opts.read(true);
+        let name = file_name(&path);
+        let file = handle.fs().open(path, opts)?;
+        let total = file.metadata().map_or(0, |m| m.len());
+        engine.add_model_copy(file, &name, |done| {
+            let _ = handle.emit("model-progress", DownloadProgress { id: "own".into(), done, total });
+        })
+    })
+    .await
+}
+
 #[tauri::command]
 fn delete_model(engine: State<'_, Engine>, id: String) -> CmdResult<()> {
     engine.delete_model(&id).map_err(err)
@@ -394,6 +444,46 @@ fn update_deck(engine: State<'_, Engine>, deck: srs::Deck) -> CmdResult<()> {
 #[tauri::command]
 fn delete_deck(engine: State<'_, Engine>, id: i64) -> CmdResult<()> {
     engine.delete_deck(id).map_err(err)
+}
+
+#[tauri::command]
+fn deck_notes(engine: State<'_, Engine>, deck_id: i64) -> CmdResult<Vec<srs::DeckNote>> {
+    engine.deck_notes(deck_id).map_err(err)
+}
+
+#[tauri::command]
+fn save_note(engine: State<'_, Engine>, id: i64, note: srs::NoteInput) -> CmdResult<()> {
+    engine.save_note(id, &note).map_err(err)
+}
+
+#[tauri::command]
+fn move_notes(engine: State<'_, Engine>, ids: Vec<i64>, deck: String) -> CmdResult<usize> {
+    engine.move_notes(&ids, &deck).map_err(err)
+}
+
+#[tauri::command]
+fn delete_notes(engine: State<'_, Engine>, ids: Vec<i64>) -> CmdResult<()> {
+    engine.delete_notes(&ids).map_err(err)
+}
+
+#[tauri::command]
+async fn anki_notes(app: tauri::AppHandle, engine: State<'_, Engine>, deck: String) -> CmdResult<Vec<engine::AnkiNote>> {
+    with_cards!(app, engine, from => engine.anki_notes(from, &deck).await)
+}
+
+#[tauri::command]
+async fn anki_save_note(app: tauri::AppHandle, engine: State<'_, Engine>, id: i64, fields: Vec<engine::AnkiField>, new_sentence: bool) -> CmdResult<()> {
+    with_cards!(app, engine, to => engine.anki_save_note(to, id, fields, new_sentence).await)
+}
+
+#[tauri::command]
+async fn anki_move_notes(app: tauri::AppHandle, engine: State<'_, Engine>, ids: Vec<i64>, from: String, to: String) -> CmdResult<()> {
+    with_cards!(app, engine, at => engine.anki_move_notes(at, &ids, &from, &to).await)
+}
+
+#[tauri::command]
+async fn anki_delete_notes(app: tauri::AppHandle, engine: State<'_, Engine>, ids: Vec<i64>) -> CmdResult<()> {
+    with_cards!(app, engine, at => engine.anki_delete_notes(at, &ids).await)
 }
 
 #[tauri::command]
@@ -480,6 +570,9 @@ pub fn run() {
             vocabulary,
             translate_vocabulary,
             translate_sentence,
+            phrases,
+            are_sentences,
+            link_translation,
             word_info,
             corpus_examples,
             generated_examples,
@@ -508,6 +601,7 @@ pub fn run() {
             cancel_downloads,
             models,
             download_model,
+            add_model,
             delete_model,
             voice_status,
             download_voice_pack,
@@ -517,6 +611,14 @@ pub fn run() {
             update_deck,
             delete_deck,
             deck_covers,
+            deck_notes,
+            save_note,
+            move_notes,
+            delete_notes,
+            anki_notes,
+            anki_save_note,
+            anki_move_notes,
+            anki_delete_notes,
             set_deck_cover,
             remove_deck_cover,
             add_to_deck,

@@ -149,6 +149,16 @@ class AnkiDroidPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /** Deletes the note at an address. */
+  @Command
+  fun delete(invoke: Invoke) {
+    val w = invoke.parseArgs(WriteArgs::class.java)
+    off(invoke) {
+      val deleted = activity.contentResolver.delete(Uri.parse(BASE + w.path), null, null)
+      JSObject().apply { put("deleted", deleted) }
+    }
+  }
+
   /** Stores a sound in AnkiDroid's media folder: it reads our file through a content address. */
   @Command
   fun addMedia(invoke: Invoke) {

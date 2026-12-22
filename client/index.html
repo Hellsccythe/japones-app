@@ -50,22 +50,18 @@
 
     <!-- Estudar -->
     <section id="tab-estudar" class="panel">
-      <div id="studyMode" class="seg study-mode">
-        <button type="button" data-v="local">Neste app</button>
-        <button type="button" data-v="anki">No Anki</button>
+      <div class="study-head">
+        <div id="studyMode" class="seg study-mode">
+          <button type="button" data-v="local">Neste app</button>
+          <button type="button" data-v="anki">No Anki</button>
+        </div>
+        <button type="button" id="deckNew" class="btn-icon" title="Novo deck ou importar" aria-label="Novo deck ou importar" data-icon="plus"></button>
+        <button type="button" id="ankiSync" class="btn-icon" title="Sincronizar com o AnkiWeb" aria-label="Sincronizar com o AnkiWeb" data-icon="refresh"></button>
       </div>
 
       <div id="localStudy">
       <div id="deckView">
-        <div id="deckSummary" class="deck-summary"></div>
-        <table class="decks">
-          <thead><tr><th>Deck</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th><th></th></tr></thead>
-          <tbody id="deckList"></tbody>
-        </table>
-        <div class="row">
-          <button id="newDeck" class="secondary" data-icon="plus">Novo deck</button>
-          <button id="importApkg" class="secondary" data-icon="upload">Importar .apkg</button>
-        </div>
+        <div id="deckList" class="decks"></div>
         <form id="deckEdit" class="settings hidden">
           <fieldset>
             <legend>Deck</legend>
@@ -86,18 +82,17 @@
 
       <div id="studyView" class="study hidden">
         <div class="study-top">
-          <button id="leaveStudy" class="link" data-icon="chevron-left">Decks</button>
+          <button type="button" id="leaveStudy" class="btn-icon" title="Voltar aos decks (Esc)" aria-label="Voltar aos decks" data-icon="chevron-left"></button>
           <strong id="studyDeck"></strong>
-          <button type="button" id="studyAdd" class="pill add-here" title="Adicionar cards a este deck" data-icon="plus">Adicionar</button>
-          <span id="studyCounts" class="counts"></span>
-          <label class="sw-inline" title="Tocar o áudio ao mostrar a resposta"><span class="switch"><input type="checkbox" id="autoPlay" checked><span></span></span> áudio automático</label>
+          <button type="button" class="btn-icon furi-btn" aria-label="Furigana"><span class="furi" aria-hidden="true"><i>ふり</i>字</span></button>
+          <button type="button" id="studyAdd" class="btn-icon" title="Adicionar cards a este deck" aria-label="Adicionar cards a este deck" data-icon="plus"></button>
         </div>
+        <div id="studyProgress" class="study-progress"></div>
         <div id="card" class="card">
           <div class="front">
             <div id="cardSentence" class="sentence jp"></div>
           </div>
           <div id="cardBack" class="back hidden">
-            <div id="cardFurigana" class="sentence jp"></div>
             <div id="cardTranslation" class="translation"></div>
             <div id="cardNote" class="meta"></div>
             <button id="cardPlay" class="btn-icon play" title="Ouvir (R)" aria-label="Ouvir" data-icon="volume"></button>
@@ -112,36 +107,29 @@
           <button class="rate good" data-r="3"><small></small>Bom</button>
           <button class="rate easy" data-r="4"><small></small>Fácil</button>
         </div>
-        <div id="studyDone" class="empty hidden">Parabéns! Você terminou este deck por hoje.</div>
+        <div id="studyDone" class="study-end hidden"></div>
       </div>
       </div>
 
       <div id="ankiStudy" class="hidden">
         <div id="ankiDecks">
-          <div id="ankiSummary" class="deck-summary"></div>
-          <table class="decks anki-decks">
-            <thead><tr><th>Deck do Anki</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th></tr></thead>
-            <tbody id="ankiDeckList"></tbody>
-          </table>
-          <div class="row">
-            <button type="button" id="ankiSync" class="secondary" data-icon="refresh">Sincronizar</button>
-          </div>
-          <p id="ankiHint" class="hint"></p>
+          <div id="ankiDeckList" class="decks"></div>
         </div>
 
         <div id="ankiSession" class="study hidden">
           <div class="study-top">
-            <button type="button" id="ankiLeave" class="link" data-icon="chevron-left">Decks</button>
+            <button type="button" id="ankiLeave" class="btn-icon" title="Voltar aos decks (Esc)" aria-label="Voltar aos decks" data-icon="chevron-left"></button>
             <strong id="ankiDeckName"></strong>
-            <button type="button" id="ankiAdd" class="pill add-here" title="Adicionar cards a este deck" data-icon="plus">Adicionar</button>
+            <button type="button" class="btn-icon furi-btn" aria-label="Furigana"><span class="furi" aria-hidden="true"><i>ふり</i>字</span></button>
+            <button type="button" id="ankiAdd" class="btn-icon" title="Adicionar cards a este deck" aria-label="Adicionar cards a este deck" data-icon="plus"></button>
           </div>
+          <div id="ankiProgress" class="study-progress"></div>
           <div id="ankiCard" class="card">
             <div id="ankiOurs">
               <div class="front">
                 <div id="ankiSentence" class="sentence jp"></div>
               </div>
               <div id="ankiBack" class="back hidden">
-                <div id="ankiFurigana" class="sentence jp"></div>
                 <div id="ankiTranslation" class="translation"></div>
                 <div id="ankiNote" class="meta"></div>
                 <button type="button" id="ankiPlay" class="btn-icon play" title="Ouvir (R)" aria-label="Ouvir" data-icon="volume"></button>
@@ -153,7 +141,7 @@
             <button type="button" id="ankiShow">Mostrar resposta <kbd>Espaço</kbd></button>
           </div>
           <div id="ankiRateRow" class="answer-row hidden"></div>
-          <div id="ankiDone" class="empty hidden">Parabéns! Você terminou este deck por hoje.</div>
+          <div id="ankiDone" class="study-end hidden"></div>
         </div>
       </div>
     </section>
@@ -163,7 +151,7 @@
       <div class="texto">
       <textarea id="text" rows="8" placeholder="Cole um texto em japonês. Cada linha vira um parágrafo." aria-label="Texto em japonês"></textarea>
       <div class="row">
-        <button id="showFurigana" data-icon="book">Mostrar furigana</button>
+        <button id="showFurigana" data-icon="book">Ler e traduzir</button>
         <button id="playText" class="ghost" data-icon="volume">Ouvir</button>
         <label class="sw-inline" title="Passe o mouse (ou toque) para ver"><span class="switch"><input type="checkbox" id="hideRt"><span></span></span> Esconder leitura</label>
         <span class="grow"></span>
@@ -171,7 +159,7 @@
         <button id="textPdf" class="ghost" data-icon="file">Salvar PDF</button>
         <button id="sendText" class="ghost" data-icon="upload"><span>Enviar frases</span></button>
       </div>
-      <div id="textOut" class="text-out jp"></div>
+      <div id="textOut" class="text-out"></div>
       </div>
       <div id="textSelBar" class="sel-bar hidden" role="region" aria-label="Frases selecionadas">
         <button type="button" id="textClearSel" class="btn-icon" title="Fechar e limpar a seleção" aria-label="Fechar e limpar a seleção" data-icon="x"></button>
@@ -247,6 +235,9 @@
             <div id="localBox">
               <p class="hint">Roda neste aparelho, offline. Escolha um modelo e baixe uma vez; o download continua de onde parou.</p>
               <ul id="models" class="models"></ul>
+              <button type="button" id="modelAdd" class="secondary" data-icon="file"><span>Usar uma IA que já baixei</span></button>
+              <p id="modelAddState" class="hint hidden"></p>
+              <p class="hint">Aceita modelos no formato <strong>.gguf</strong>, como os do Hugging Face. Serve também se um download acima parar de funcionar.</p>
             </div>
             <div id="claudeBox">
               <p class="hint">Online, precisa de uma chave da API da Anthropic.</p>
@@ -320,6 +311,7 @@
                 <option value="http" class="desktop-only">Programa VOICEVOX aberto no PC (HTTP)</option>
               </select>
             </label>
+            <label class="sw-row"><span>Tocar o áudio ao mostrar a resposta<small>Na revisão dos cards</small></span><span class="switch"><input type="checkbox" id="autoPlay" checked><span></span></span></label>
             <div id="embeddedBox">
               <div id="voiceTerms" class="terms">
                 <p>As vozes VOICEVOX são livres para uso comercial e não comercial. Ao publicar um áudio, dê o crédito da voz (o app já põe nos cards).</p>
@@ -405,6 +397,28 @@
       </div>
     </section>
   </main>
+
+  <!-- Cards do deck: takes the screen; the windows it opens come after it -->
+  <div id="deckCards" class="overlay page hidden" role="dialog" aria-labelledby="deckCardsName">
+    <div class="sheet">
+      <div class="page-top">
+        <button type="button" id="deckCardsClose" class="btn-icon" title="Voltar" aria-label="Voltar" data-icon="chevron-left"></button>
+        <h2 id="deckCardsName"></h2>
+        <button type="button" id="deckCardsAdd" class="btn-icon" title="Adicionar cards" aria-label="Adicionar cards" data-icon="plus"></button>
+        <button type="button" id="deckCardsSelect" class="link">Selecionar</button>
+      </div>
+      <label class="search-box"><span class="search-ic" data-icon="search"></span><input id="deckCardsSearch" type="search" autocomplete="off" aria-label="Buscar nos cards"></label>
+      <div id="deckCardsKinds" class="chips">
+        <button type="button" data-kind="all">Todos</button>
+        <button type="button" data-kind="sentences">Só frases</button>
+        <button type="button" data-kind="words">Só palavras</button>
+        <button type="button" data-kind="ours">Criados neste app</button>
+      </div>
+      <ul id="deckCardsList" class="card-rows"></ul>
+      <div id="deckCardsBar" class="cards-bar hidden"><strong id="deckCardsCount"></strong><span class="grow"></span>
+        <button type="button" class="danger" data-act="delete">Apagar</button><button type="button" data-act="move">Mover</button></div>
+    </div>
+  </div>
 
   <div id="send" class="overlay hidden" role="dialog" aria-labelledby="sendTitle">
     <div class="sheet">
@@ -540,6 +554,45 @@
     <div class="sheet wide">
       <div class="row"><strong>Licenças de software</strong><span class="grow"></span><button id="closeLicenses" class="link">Fechar</button></div>
       <iframe id="licensesFrame" title="Licenças de software"></iframe>
+    </div>
+  </div>
+
+  <div id="deckMenu" class="overlay up hidden" role="dialog" aria-labelledby="deckMenuTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="deckMenuTitle"></h2><span class="grow"></span>
+        <button type="button" id="deckMenuClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <div id="deckMenuList" class="menu-list"></div>
+    </div>
+  </div>
+
+  <div id="cardEdit" class="overlay hidden" role="dialog" aria-labelledby="cardEditTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="cardEditTitle">Editar card</h2><span class="grow"></span>
+        <button type="button" id="cardEditClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <div id="cardEditFields"></div>
+      <p id="cardEditHint" class="hint"></p>
+      <div class="row"><button type="button" id="cardEditDelete" class="danger">Apagar</button><button type="button" id="cardEditMove" class="secondary">Mover</button><span class="grow"></span><button type="button" id="cardEditSave"><span>Salvar</span></button></div>
+    </div>
+  </div>
+
+  <div id="moveCards" class="overlay up hidden" role="dialog" aria-labelledby="moveCardsTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="moveCardsTitle"></h2><span class="grow"></span>
+        <button type="button" id="moveCardsClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <p class="hint">O progresso de cada card vai junto.</p>
+      <div id="moveCardsList" class="menu-list"></div>
+    </div>
+  </div>
+
+  <div id="modelAsk" class="overlay hidden" role="dialog" aria-labelledby="modelAskTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="modelAskTitle">Onde deixar esta IA?</h2><span class="grow"></span>
+        <button type="button" id="modelAskClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <p><strong id="modelAskFile"></strong></p>
+      <div class="model-ask">
+        <button type="button" id="modelInPlace"><span><strong>Usar de onde está</strong><small>Não ocupa mais espaço. Se você mover ou apagar o arquivo, a IA para de funcionar.</small></span></button>
+        <button type="button" id="modelCopy" class="secondary"><span><strong>Copiar para o app</strong><small>Ocupa o mesmo espaço outra vez, mas não depende do arquivo original.</small></span></button>
+      </div>
     </div>
   </div>
 

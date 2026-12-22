@@ -6,6 +6,8 @@
 
 mod anki_study;
 pub mod update;
+mod own_models;
+mod phrases;
 mod settings;
 mod setup;
 mod vocab;
@@ -19,11 +21,14 @@ use tts::embedded::EmbeddedTts;
 use jp_core::{Analyzer, Segment, Token};
 use serde::{Deserialize, Serialize};
 
+use anki::manage::Manager;
+pub use anki::manage::{Field as AnkiField, Note as AnkiNote};
 pub use anki::review::DeckStats as AnkiDeck;
 use anki::review::Reviewer;
 pub use anki_study::{AnkiAnswer, AnkiButton, AnkiCardView, AnkiContent};
 pub use settings::{PosColors, Settings};
 pub use setup::{RecommendedSetup, SetupItem};
+pub use phrases::{Phrase, Piece};
 pub use vocab::VocabEntry;
 pub use sentences::{Example, Source};
 
@@ -75,14 +80,21 @@ pub struct Status {
     pub voice_name: String,
 }
 
-/// A catalog model plus its state on this device.
+/// A local model (of the catalog, or the person's own) plus its state on this device.
 #[derive(Debug, Clone, Serialize)]
 pub struct ModelView {
-    #[serde(flatten)]
-    pub info: local_llm::ModelInfo,
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+    pub license: String,
+    pub recommended_for: String,
     pub downloaded: bool,
     /// Bytes of an unfinished download (it resumes from here).
     pub partial_bytes: u64,
+    /// Where the person's own model is; `None` for the catalog.
+    pub own_path: Option<PathBuf>,
+    /// The app keeps a copy of its own.
+    pub copied: bool,
 }
 
 /// A voice pack plus its state on this device.
@@ -140,6 +152,20 @@ pub struct StudyView {
 pub struct ImportReport {
     pub found: usize,
     pub added: usize,
+}
+
+/// A translation cut at the words that stand for each phrase of the sentence.
+#[derive(Debug, Clone, Serialize)]
+pub struct LinkedTranslation {
+    pub pieces: Vec<Piece>,
+    /// Meaning of each phrase in this sentence, "" when the AI gave none.
+    pub meanings: Vec<String>,
+}
+
+impl LinkedTranslation {
+    fn new(translation: &str, links: Vec<phrases::Link>) -> Self {
+        Self { pieces: phrases::pieces(translation, &links), meanings: links.into_iter().map(|l| l.meaning).collect() }
+    }
 }
 
 impl Engine {
@@ -213,7 +239,7 @@ impl Engine {
         } else if s.uses_openrouter() {
             s.openrouter_key().is_some()
         } else {
-            local_llm::find(&s.local_model).is_some_and(|m| self.model_path(m).exists())
+            self.local_model(&s.local_model).is_some_and(|(_, path)| path.exists())
         }
     }
 
@@ -226,7 +252,7 @@ impl Engine {
         } else if s.uses_openrouter() {
             format!("OpenRouter ({})", s.openrouter_model)
         } else {
-            local_llm::find(&s.local_model).map_or("IA local".into(), |m| m.name.to_string())
+            self.local_model(&s.local_model).map_or("IA local".into(), |(name, _)| name)
         }
     }
 
@@ -321,9 +347,74 @@ impl Engine {
         Ok(entries)
     }
 
-    /// Translates a sentence (from the "Texto" tab) with the selected AI.
+    /// For each text, whether it is a sentence rather than a word.
+    pub fn are_sentences(&self, texts: &[String]) -> Result<Vec<bool>> {
+        texts.iter().map(|t| Ok(phrases::is_sentence(&self.analyzer.morphs(t)?))).collect()
+    }
+
+    /// A sentence cut into the words as they stand in it, with dictionary
+    /// meanings in English and what their endings do.
+    pub fn phrases(&self, text: &str) -> Result<Vec<Phrase>> {
+        let morphs = self.analyzer.morphs(text)?;
+        let dict = self.dict.lock().unwrap();
+        let lookup = |base: &str, class| vocab::pick_gloss(&dict.lookup(base).ok()?, class);
+        Ok(phrases::phrases(&morphs, lookup, |s| self.analyzer.to_kana(s).ok()))
+    }
+
+    /// Pairs each phrase of `text` with the words of its translation. Made once
+    /// per translation, then reused. Same `ia:` errors as [`Self::translate_vocabulary`].
+    pub async fn link_translation(&self, text: &str, translation: &str) -> Result<LinkedTranslation> {
+        let s = self.settings();
+        let lang = s.translation_language_name.clone();
+        let words: Vec<(String, String)> = self.phrases(text)?.into_iter().map(|p| (p.surface, p.gloss)).collect();
+        if words.is_empty() {
+            return Ok(LinkedTranslation::new(translation, Vec::new()));
+        }
+        let saved = self.store.lock().unwrap().line_translation(text, &lang)?;
+        if let Some((_, json)) = saved.filter(|(t, _)| t == translation) {
+            // Links of an older cut of the sentence don't fit anymore.
+            if let Some(links) = serde_json::from_str::<Vec<phrases::Link>>(&json).ok().filter(|l| l.len() == words.len()) {
+                return Ok(LinkedTranslation::new(translation, links));
+            }
+        }
+        if s.llm_off() {
+            bail!("ia:off");
+        }
+        if !self.llm_ready() {
+            bail!("ia:not_ready");
+        }
+        let pairs = if s.uses_claude() {
+            let key = s.api_key().context("ia:not_ready")?;
+            sentences::LlmClient::new(key, Some(s.model.clone())).link_words(text, translation, &words, &lang).await?
+        } else if s.uses_openrouter() {
+            let key = s.openrouter_key().context("ia:not_ready")?;
+            let client = sentences::OpenRouterClient::new(key, Some(s.openrouter_model.clone()));
+            client.link_words(text, translation, &words, &lang).await?
+        } else {
+            let llm = self.local_llm().await?;
+            let (text, translation, lang) = (text.to_string(), translation.to_string(), lang.clone());
+            tokio::task::spawn_blocking(move || llm.link_words(&text, &translation, &words, &lang)).await??
+        };
+        let links: Vec<_> = pairs.into_iter().map(|(meaning, matched)| phrases::Link { meaning, matched }).collect();
+        self.store.lock().unwrap().save_line_links(text, &lang, translation, &serde_json::to_string(&links)?)?;
+        Ok(LinkedTranslation::new(translation, links))
+    }
+
+    /// Translates a sentence with the selected AI, reusing the translation
+    /// already made for it unless `fresh`.
     /// Same `ia:off` / `ia:not_ready` errors as [`Self::translate_vocabulary`].
-    pub async fn translate_sentence(&self, text: &str) -> Result<String> {
+    pub async fn translate_sentence(&self, text: &str, fresh: bool) -> Result<String> {
+        let lang = self.settings().translation_language_name;
+        let saved = if fresh { None } else { self.store.lock().unwrap().line_translation(text, &lang)? };
+        if let Some((translation, _)) = saved {
+            return Ok(translation);
+        }
+        let translation = self.ask_translation(text).await?;
+        self.store.lock().unwrap().save_line_translation(text, &lang, &translation)?;
+        Ok(translation)
+    }
+
+    async fn ask_translation(&self, text: &str) -> Result<String> {
         let s = self.settings();
         if s.llm_off() {
             bail!("ia:off");
@@ -422,24 +513,24 @@ impl Engine {
     /// The selected local model, loaded on first use and kept in memory.
     async fn local_llm(&self) -> Result<Arc<LocalLlm>> {
         let s = self.settings();
-        let info = local_llm::find(&s.local_model)
+        let (name, path) = self
+            .local_model(&s.local_model)
             .context("modelo local desconhecido; escolha outro nas configurações")?;
         let _loading = self.loading.lock().await;
         if let Some((id, llm)) = self.local.lock().unwrap().as_ref() {
-            if id == info.id {
+            if *id == s.local_model {
                 return Ok(llm.clone());
             }
         }
-        let path = self.model_path(info);
         if !path.exists() {
-            bail!("Baixe o modelo {} em Configurações → IA para gerar frases", info.name);
+            bail!("O arquivo da IA {name} não está no aparelho. Veja em Ajustes › IA");
         }
         // Free the previous model before loading another (they're gigabytes).
         *self.local.lock().unwrap() = None;
         let threads = s.llm_threads;
-        let llm = tokio::task::spawn_blocking(move || LocalLlm::load(&path, info.name, threads)).await??;
+        let llm = tokio::task::spawn_blocking(move || LocalLlm::load(&path, &name, threads)).await??;
         let llm = Arc::new(llm);
-        *self.local.lock().unwrap() = Some((info.id.to_string(), llm.clone()));
+        *self.local.lock().unwrap() = Some((s.local_model, llm.clone()));
         Ok(llm)
     }
 
@@ -498,18 +589,50 @@ impl Engine {
     }
 
     pub fn models(&self) -> Vec<ModelView> {
-        local_llm::MODELS
-            .iter()
-            .map(|m| {
-                let path = self.model_path(m);
-                let downloaded = path.exists();
-                ModelView {
-                    info: m.clone(),
-                    downloaded,
-                    partial_bytes: if downloaded { 0 } else { assets::downloaded_bytes(&path) },
-                }
-            })
-            .collect()
+        let catalog = local_llm::MODELS.iter().map(|m| {
+            let path = self.model_path(m);
+            let downloaded = path.exists();
+            ModelView {
+                id: m.id.into(),
+                name: m.name.into(),
+                size: m.size,
+                license: m.license.into(),
+                recommended_for: m.recommended_for.into(),
+                downloaded,
+                partial_bytes: if downloaded { 0 } else { assets::downloaded_bytes(&path) },
+                own_path: None,
+                copied: false,
+            }
+        });
+        let own = own_models::list(&self.models_dir).into_iter().map(|m| ModelView {
+            size: std::fs::metadata(&m.path).map_or(0, |f| f.len()),
+            downloaded: m.path.exists(),
+            id: m.id,
+            name: m.name,
+            license: String::new(),
+            recommended_for: String::new(),
+            partial_bytes: 0,
+            own_path: Some(m.path),
+            copied: m.copied,
+        });
+        catalog.chain(own).collect()
+    }
+
+    /// Name and file of a local model, of the catalog or the person's own.
+    fn local_model(&self, id: &str) -> Option<(String, PathBuf)> {
+        local_llm::find(id)
+            .map(|m| (m.name.to_string(), self.model_path(m)))
+            .or_else(|| own_models::find(&self.models_dir, id).map(|m| (m.name, m.path)))
+    }
+
+    /// Registers a GGUF file the person already has, used from where it is. Returns its id.
+    pub fn add_model_in_place(&self, path: &Path) -> Result<String> {
+        Ok(own_models::add_in_place(&self.models_dir, path)?.id)
+    }
+
+    /// Copies a GGUF file the person already has into the app. Returns its id.
+    pub fn add_model_copy(&self, src: impl std::io::Read, file_name: &str, progress: impl Fn(u64)) -> Result<String> {
+        Ok(own_models::add_copy(&self.models_dir, src, file_name, progress)?.id)
     }
 
     /// Downloads (or resumes) a catalog model. `progress(done, total)` in bytes.
@@ -526,12 +649,14 @@ impl Engine {
     }
 
     pub fn delete_model(&self, id: &str) -> Result<()> {
-        let m = local_llm::find(id).context("modelo desconhecido")?;
         let mut local = self.local.lock().unwrap();
         if local.as_ref().is_some_and(|(loaded, _)| loaded == id) {
             *local = None;
         }
-        assets::remove(&self.model_path(m))
+        match local_llm::find(id) {
+            Some(m) => assets::remove(&self.model_path(m)),
+            None => own_models::remove(&self.models_dir, id),
+        }
     }
 
     /// Corpus first; tops up with the LLM when there aren't enough and it's ready.
@@ -764,7 +889,59 @@ impl Engine {
         Ok(from.sync().await?)
     }
 
+    // ---- the cards of Anki's decks ----
+
+    pub async fn anki_notes(&self, from: &impl Manager, deck: &str) -> Result<Vec<anki::manage::Note>> {
+        Ok(from.deck_notes(deck).await?)
+    }
+
+    /// Saves the fields of a note. With `new_sentence`, a note of this app gets
+    /// its furigana again and loses the audio, which said the old sentence.
+    pub async fn anki_save_note(&self, to: &impl Manager, id: i64, mut fields: Vec<anki::manage::Field>, new_sentence: bool) -> Result<()> {
+        if new_sentence {
+            let sentence = fields.iter().find(|f| f.name == "Sentence").map(|f| f.value.trim().to_string()).unwrap_or_default();
+            if sentence.is_empty() {
+                bail!("a frase não pode ficar vazia");
+            }
+            for f in &mut fields {
+                match f.name.as_str() {
+                    "Furigana" => f.value = self.analyzer.to_anki(&sentence)?,
+                    "Audio" => f.value.clear(),
+                    _ => {}
+                }
+            }
+        }
+        Ok(to.save_note(id, &fields).await?)
+    }
+
+    pub async fn anki_move_notes(&self, at: &impl Manager, ids: &[i64], from: &str, to: &str) -> Result<()> {
+        Ok(at.move_notes(ids, from, to).await?)
+    }
+
+    pub async fn anki_delete_notes(&self, at: &impl Manager, ids: &[i64]) -> Result<()> {
+        Ok(at.delete_notes(ids).await?)
+    }
+
     // ---- study (decks inside the app) ----
+
+    pub fn deck_notes(&self, deck_id: i64) -> Result<Vec<srs::DeckNote>> {
+        Ok(self.srs.lock().unwrap().deck_notes(deck_id)?)
+    }
+
+    pub fn save_note(&self, id: i64, note: &srs::NoteInput) -> Result<()> {
+        Ok(self.srs.lock().unwrap().update_note(id, note)?)
+    }
+
+    /// Moves notes to `deck` (created if needed). Returns how many moved.
+    pub fn move_notes(&self, ids: &[i64], deck: &str) -> Result<usize> {
+        let mut srs = self.srs.lock().unwrap();
+        let deck = srs.deck_id(deck)?;
+        Ok(srs.move_notes(ids, deck)?)
+    }
+
+    pub fn delete_notes(&self, ids: &[i64]) -> Result<()> {
+        Ok(self.srs.lock().unwrap().delete_notes(ids)?)
+    }
 
     pub fn decks(&self) -> Result<Vec<srs::DeckView>> {
         Ok(self.srs.lock().unwrap().decks()?)

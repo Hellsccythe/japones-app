@@ -189,17 +189,17 @@ async fn main() -> Result<()> {
                 let state = if m.downloaded {
                     "baixado".to_string()
                 } else if m.partial_bytes > 0 {
-                    format!("{}% baixado", m.partial_bytes * 100 / m.info.size)
+                    format!("{}% baixado", m.partial_bytes * 100 / m.size)
                 } else {
                     "não baixado".to_string()
                 };
-                let mark = if m.info.id == active { "*" } else { " " };
+                let mark = if m.id == active { "*" } else { " " };
                 println!(
                     "{mark} {:<12} {:<12} {:>5.1} GB  {:<26} {state}",
-                    m.info.id,
-                    m.info.name,
-                    m.info.size as f64 / 1e9,
-                    m.info.recommended_for
+                    m.id,
+                    m.name,
+                    m.size as f64 / 1e9,
+                    m.recommended_for
                 );
             }
         }

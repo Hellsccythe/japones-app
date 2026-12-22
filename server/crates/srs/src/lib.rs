@@ -118,6 +118,14 @@ pub struct NoteInput {
     pub note: String,
 }
 
+/// A note of a deck, to look through and edit.
+#[derive(Debug, Clone, Serialize)]
+pub struct DeckNote {
+    pub id: i64,
+    #[serde(flatten)]
+    pub note: NoteInput,
+}
+
 /// The card to study now.
 #[derive(Debug, Clone, Serialize)]
 pub struct StudyCard {
@@ -289,6 +297,60 @@ impl Srs {
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         Ok(notes)
+    }
+
+    /// The notes of a deck with their ids, newest first.
+    pub fn deck_notes(&self, deck_id: i64) -> Result<Vec<DeckNote>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, word, sentence, translation, note FROM notes WHERE deck_id = ?1 ORDER BY created DESC, id DESC")?;
+        let notes = stmt
+            .query_map([deck_id], |r| {
+                Ok(DeckNote {
+                    id: r.get(0)?,
+                    note: NoteInput { word: r.get(1)?, sentence: r.get(2)?, translation: r.get(3)?, note: r.get(4)? },
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(notes)
+    }
+
+    /// Changes the text of a note; its progress stays.
+    pub fn update_note(&self, id: i64, n: &NoteInput) -> Result<()> {
+        let sentence = n.sentence.trim();
+        if sentence.is_empty() {
+            return Err(Error::Invalid("a frase não pode ficar vazia".into()));
+        }
+        let changed = self.conn.execute(
+            "UPDATE OR IGNORE notes SET word = ?2, sentence = ?3, translation = ?4, note = ?5 WHERE id = ?1",
+            params![id, n.word, sentence, n.translation, n.note],
+        )?;
+        if changed == 0 {
+            return Err(Error::Invalid("já existe um card com essa frase neste deck".into()));
+        }
+        Ok(())
+    }
+
+    /// Moves notes to another deck, progress included. A sentence the other
+    /// deck already has stays where it is. Returns how many moved.
+    pub fn move_notes(&mut self, ids: &[i64], deck_id: i64) -> Result<usize> {
+        let tx = self.conn.transaction()?;
+        let mut moved = 0;
+        for id in ids {
+            moved += tx.execute("UPDATE OR IGNORE notes SET deck_id = ?2 WHERE id = ?1", [*id, deck_id])?;
+        }
+        tx.commit()?;
+        Ok(moved)
+    }
+
+    /// Deletes notes with their cards and review history.
+    pub fn delete_notes(&mut self, ids: &[i64]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        for id in ids {
+            tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Every note of a deck with its schedule and review history, oldest first.
@@ -501,6 +563,33 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("srs-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         (Srs::open(&dir.join("study.db")).unwrap(), dir)
+    }
+
+    #[test]
+    fn notes_are_edited_moved_and_deleted_with_their_progress() {
+        let (mut srs, dir) = temp_srs("notes");
+        let (a, b) = (srs.deck_id("Escrita").unwrap(), srs.deck_id("Frases").unwrap());
+        srs.add_notes(a, &[note("一。"), note("二。"), note("三。")]).unwrap();
+        srs.add_notes(b, &[note("三。")]).unwrap();
+        let ids: Vec<i64> = srs.deck_notes(a).unwrap().iter().map(|n| n.id).collect();
+        assert_eq!(srs.deck_notes(a).unwrap()[0].note.sentence, "三。", "newest first");
+
+        let card = srs.next_card(a).unwrap().unwrap();
+        srs.answer(card.card_id, Rating::Easy, 1000).unwrap();
+        // 三。 is already in the other deck, so it stays.
+        assert_eq!(srs.move_notes(&ids, b).unwrap(), 2);
+        assert_eq!((srs.deck_notes(a).unwrap().len(), srs.deck_notes(b).unwrap().len()), (1, 3));
+        assert_eq!(srs.export(b).unwrap().iter().filter(|n| n.reps == 1).count(), 1, "progress went along");
+
+        let one = srs.deck_notes(b).unwrap().into_iter().find(|n| n.note.sentence == "一。").unwrap();
+        srs.update_note(one.id, &note("四。")).unwrap();
+        assert!(srs.update_note(one.id, &note("二。")).is_err(), "sentence already in the deck");
+        assert!(srs.update_note(one.id, &note(" ")).is_err());
+
+        srs.delete_notes(&[one.id]).unwrap();
+        assert_eq!(srs.counts(b).unwrap().total, 2);
+        drop(srs);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

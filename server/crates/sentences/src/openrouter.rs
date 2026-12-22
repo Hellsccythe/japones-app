@@ -5,7 +5,7 @@
 use serde_json::{json, Value};
 
 use crate::prompt::{self, GenerateRequest};
-use crate::{translate_prompt, vocab_prompt};
+use crate::{link_prompt, translate_prompt, vocab_prompt};
 use crate::{Error, Example, Result};
 
 /// OpenRouter picks a capable model for each request.
@@ -55,6 +55,13 @@ impl OpenRouterClient {
             .ask(translate_prompt::SYSTEM, &translate_prompt::user_prompt(sentence, language), translate_prompt::schema(), 2000)
             .await?;
         translate_prompt::parse(strip_fences(response_text(&value)?))
+    }
+
+    /// `(meaning here, matching words of the translation)` for each `(word, gloss)`.
+    pub async fn link_words(&self, sentence: &str, translation: &str, words: &[(String, String)], language: &str) -> Result<Vec<(String, String)>> {
+        let user = link_prompt::user_prompt(sentence, translation, words, language);
+        let value = self.ask(link_prompt::SYSTEM, &user, link_prompt::schema(None), 4000).await?;
+        link_prompt::parse(strip_fences(response_text(&value)?), words.len())
     }
 
     /// Checks the key with the key-info endpoint: generates nothing, costs nothing.

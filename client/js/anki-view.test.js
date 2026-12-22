@@ -46,6 +46,11 @@ test('the frame blocks remote loads and drops sound tags', () => {
   assert.doesNotMatch(doc, /\[sound:|\[anki:play/);
 });
 
+test('without furigana the readings are hidden, whatever the card says', () => {
+  assert.doesNotMatch(frameDoc('', '<ruby>猫<rt>ねこ</rt></ruby>'), /rt,rp/);
+  assert.match(frameDoc('rt{display:block}', '猫', { furigana: false }), /rt\{display:block\} rt,rp\{display:none!important\}<\/style>/);
+});
+
 test('a double press answers once, and the next press works again', async () => {
   let calls = 0;
   let release;
