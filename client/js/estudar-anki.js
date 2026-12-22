@@ -11,8 +11,10 @@ import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
 import { tokensHtml } from './render.js';
 import { leaveStudy } from './estudar.js';
+import { progress, progressHtml } from './study-rules.js';
+import { furiganaOn, onFuriganaChange } from './study-furigana.js';
 
-let session = null; // { deck, answered } of the review on screen
+let session = null; // { deck, answered, total } of the review on screen
 let card = null;
 let shown = false; // is the answer on screen?
 let pending = Promise.resolve();
@@ -52,6 +54,27 @@ async function renderDecks() {
       .join('') || row('Nenhum deck no Anki ainda.');
 }
 
+const counting = latest();
+
+/** What is left today, as Anki counts it. A failure only leaves the old numbers. */
+async function renderProgress() {
+  const mine = session;
+  const current = counting.take();
+  const d = mine && (await invoke('anki_decks')).find((x) => x.name === mine.deck);
+  if (!d || !current() || session !== mine) return;
+  const counts = { fresh: d.new, learn: d.learn, review: d.review };
+  mine.total = progress(mine.total ?? 0, counts).total;
+  $('#ankiProgress').innerHTML = progressHtml(mine.total, counts);
+}
+
+/** Draws the side on screen of a card made by another note type. */
+function drawFrame() {
+  if (!card || card.kind === 'ours') return;
+  $('#ankiFrame').srcdoc = frameDoc(card.css, shown ? card.answer : card.question, { furigana: furiganaOn() });
+  // On the phone a long answer can be scrolled; the question lets taps through to the card.
+  $('#ankiFrame').classList.toggle('scrolls', isAndroid && shown);
+}
+
 function showCard(next) {
   card = next;
   shown = false;
@@ -61,21 +84,18 @@ function showCard(next) {
   $('#ankiShowRow').classList.toggle('hidden', done);
   $('#ankiRateRow').classList.add('hidden');
   $('#ankiDone').classList.toggle('hidden', !done);
+  renderProgress().catch(() => {});
   if (done) return;
 
   const ours = card.kind === 'ours';
   $('#ankiOurs').classList.toggle('hidden', !ours);
   $('#ankiFrame').classList.toggle('hidden', ours);
   if (ours) {
-    $('#ankiSentence').innerHTML = tokensHtml(card.tokens, { ruby: false });
-    $('#ankiSentence').classList.remove('hidden');
-    $('#ankiFurigana').innerHTML = tokensHtml(card.tokens);
+    $('#ankiSentence').innerHTML = tokensHtml(card.tokens);
     $('#ankiTranslation').textContent = card.translation;
     $('#ankiNote').textContent = card.note;
     $('#ankiBack').classList.add('hidden');
-  } else {
-    $('#ankiFrame').srcdoc = frameDoc(card.css, card.question);
-  }
+  } else drawFrame();
   $('#ankiRateRow').innerHTML = rateButtons(card.buttons)
     .map((b) => `<button class="rate ${b.cls}" data-ease="${b.ease}"><small>${escapeHtml(b.label)}</small>${b.name}</button>`)
     .join('');
@@ -85,13 +105,9 @@ function showAnswer() {
   if (!card || shown) return;
   shown = true;
   if (card.kind === 'ours') {
-    // The furigana version replaces the plain sentence instead of repeating it.
-    $('#ankiSentence').classList.add('hidden');
     $('#ankiBack').classList.remove('hidden');
     if ($('#autoPlay').checked) $('#ankiPlay').click();
-  } else {
-    $('#ankiFrame').srcdoc = frameDoc(card.css, card.answer);
-  }
+  } else drawFrame();
   $('#ankiShowRow').classList.add('hidden');
   $('#ankiRateRow').classList.remove('hidden');
 }
@@ -245,6 +261,7 @@ export function init() {
     const b = e.target.closest('[data-ease]');
     if (b) rate(Number(b.dataset.ease));
   });
+  onFuriganaChange(drawFrame);
   $('#ankiPlay').addEventListener('click', (e) => {
     if (card?.kind !== 'ours') return;
     const { audio_file: file, sentence } = card;

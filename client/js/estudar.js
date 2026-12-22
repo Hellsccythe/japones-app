@@ -7,12 +7,14 @@ import { icon } from './icons.js';
 import { rowLook, summaryHtml } from './deck-look.js';
 import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
+import { progress, progressHtml } from './study-rules.js';
 
 let decks = [];
 let editing = null;
 let studyDeck = null;
 let studyCard = null;
 let shownAt = 0;
+let studyTotal = 0; // the most cards this session had
 
 /** Seconds → "<1min", "10min", "3h", "4d", "2 meses", "1,5 ano". */
 function fmtInterval(secs) {
@@ -61,6 +63,8 @@ function openDeckEdit(deck) {
 
 function startStudy(deck) {
   studyDeck = deck;
+  studyTotal = 0;
+  $('#studyProgress').innerHTML = '';
   $('#studyDeck').textContent = deck.name;
   $('#deckView').classList.add('hidden');
   $('#studyView').classList.remove('hidden');
@@ -71,7 +75,7 @@ function startStudy(deck) {
 function refreshStudy() {
   if (!studyDeck) return;
   if (!studyCard) nextCard();
-  else renderStudyCounts().catch(() => {});
+  else renderProgress().catch(() => {});
 }
 
 export function leaveStudy() {
@@ -83,17 +87,13 @@ export function leaveStudy() {
   renderDecks();
 }
 
-async function renderStudyCounts() {
-  const d = (await invoke('decks')).find((x) => x.id === studyDeck.id);
+async function renderProgress() {
+  const d = studyDeck && (await invoke('decks')).find((x) => x.id === studyDeck?.id);
   if (!d) return;
-  const cur = { new: 'new', learning: 'learn', relearning: 'learn', review: 'due' }[studyCard?.state];
-  $('#studyCounts').innerHTML = [
-    ['new', d.counts.new],
-    ['learn', d.counts.learning],
-    ['due', d.counts.review],
-  ]
-    .map(([cls, n]) => `<span class="${cls}${cls === cur ? ' cur' : ''}">${n}</span>`)
-    .join('');
+  const counts = { fresh: d.counts.new, learn: d.counts.learning, review: d.counts.review };
+  studyTotal = progress(studyTotal, counts).total;
+  const current = { new: 'new', learning: 'learn', relearning: 'learn', review: 'due' }[studyCard?.state];
+  $('#studyProgress').innerHTML = progressHtml(studyTotal, counts, current);
 }
 
 async function nextCard() {
@@ -107,15 +107,12 @@ async function nextCard() {
   $('#showRow').classList.toggle('hidden', done);
   $('#rateRow').classList.add('hidden');
   $('#studyDone').classList.toggle('hidden', !done);
-  renderStudyCounts().catch(() => {});
+  renderProgress().catch(() => {});
   if (done) return;
   const colored = studyCard.tokens?.length;
-  if (colored) $('#cardSentence').innerHTML = tokensHtml(studyCard.tokens, { ruby: false });
-  else $('#cardSentence').textContent = studyCard.sentence;
-  $('#cardFurigana').innerHTML = colored ? tokensHtml(studyCard.tokens) : studyCard.furigana_html;
+  $('#cardSentence').innerHTML = colored ? tokensHtml(studyCard.tokens) : studyCard.furigana_html;
   $('#cardTranslation').textContent = studyCard.translation;
   $('#cardNote').textContent = studyCard.note;
-  $('#cardSentence').classList.remove('hidden');
   $('#cardBack').classList.add('hidden');
   document.querySelectorAll('.rate').forEach((b) => {
     b.querySelector('small').textContent = fmtInterval(studyCard.intervals[b.dataset.r - 1]);
@@ -125,8 +122,6 @@ async function nextCard() {
 
 function showAnswer() {
   if (!studyCard) return;
-  // The furigana version replaces the plain sentence instead of repeating it.
-  $('#cardSentence').classList.add('hidden');
   $('#cardBack').classList.remove('hidden');
   $('#showRow').classList.add('hidden');
   $('#rateRow').classList.remove('hidden');

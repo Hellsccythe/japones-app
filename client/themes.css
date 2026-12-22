@@ -155,8 +155,6 @@ button.home-wod { width: 100%; flex-direction: column; gap: 4px; padding: 18px; 
 :root[data-style='washi'] .cover-preview .deck-cover { position: static; width: 96px; height: 96px; font-size: 44px; color: var(--on-accent); background: var(--accent); }
 :root[data-style='washi'] .decks td:first-child { grid-column: 1 / -1; }
 :root[data-style='washi'] .decks td.n { display: flex; gap: 4px; text-align: left; font-size: 12px; align-items: baseline; }
-:root[data-style='washi'] .study .card { box-shadow: inset 0 0 0 6px var(--surface), inset 0 0 0 7px var(--border); }
-:root[data-style='washi'] .rate { background: var(--surface); border: 1px solid var(--border); border-bottom: 4px solid var(--c); }
 
 /* ---------- Sakura ---------- */
 :root[data-style='sakura'] #studyMode button.on { background: var(--accent); color: var(--on-accent); }
@@ -170,7 +168,6 @@ button.home-wod { width: 100%; flex-direction: column; gap: 4px; padding: 18px; 
 :root[data-style='sakura'] .study .card { border: none; border-radius: 30px; box-shadow: 0 14px 0 -6px #151a37; }
 :root[data-style='sakura'] .rate { background: var(--c); color: #10142b; border: none; }
 :root[data-style='sakura'] .rate small { color: #10142b; }
-:root[data-style='sakura'] .rate.easy { --c: var(--pos-noun); }
 
 /* ---------- Colorido ---------- */
 :root[data-style='colorido'] #studyMode button.on { background: var(--accent); color: #fff; box-shadow: 0 4px 0 #4b3cc4; }

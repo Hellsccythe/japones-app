@@ -5,6 +5,10 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Tela de estudo limpa**: só o deck, o card e as respostas. O card ocupa a tela, com a frase no centro, e no celular o menu de baixo some durante a revisão.
+- **Quanto falta**: uma barra e "Faltam 9 de 20", com novos, aprendendo e revisão, também nos decks do Anki/AnkiDroid.
+- **Botão de furigana na revisão** (ou a tecla F): desliga a leitura em todos os cards, na pergunta e na resposta, até você ligar de novo.
+- **Respostas longas do Anki agora rolam** no celular. O "áudio automático" foi para Ajustes › Voz.
 - **Aba Texto com a tradução ligada às palavras**: cada frase mostra a tradução completa logo embaixo, com as mesmas cores do japonês. Toque numa palavra (ou passe o mouse) para ver o par dela na outra língua.
 - **Palavras inteiras nos Detalhes**: 決まっていない aparece como está na frase, com o que significa ali, de onde vem (決まる), o que cada terminação faz e o significado do dicionário em inglês. A tradução fica guardada: abrir o mesmo texto de novo não chama a IA outra vez.
 - **Usar uma IA que você já baixou**: em Ajustes › IA, escolha um arquivo .gguf do aparelho. No PC dá para usar de onde está ou copiar para o app; no celular ele é copiado.

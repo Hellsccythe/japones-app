@@ -69,12 +69,13 @@ export function latest() {
 /**
  * A card of another note type as a document for an `<iframe sandbox="">`: the
  * sandbox stops its scripts, and the policy stops it loading anything.
+ * Without `furigana` the readings written as `<ruby>` are left out.
  */
-export function frameDoc(css, html) {
+export function frameDoc(css, html, { furigana = true } = {}) {
   const body = noNavigation(html).replace(/\[sound:[^\]]*\]|\[anki:play:[^\]]*\]/g, '');
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
-<style>body{margin:12px;text-align:center;background:#fff;color:#000;overflow-wrap:anywhere}${css}</style>
+<style>html{display:flex;min-height:100%}body{flex:1;min-width:0;margin:auto 0;padding:16px;text-align:center;background:#fff;color:#000;overflow-wrap:anywhere}${css}${furigana ? '' : ' rt,rp{display:none!important}'}</style>
 </head><body class="card">${body}</body></html>`;
 }
 
