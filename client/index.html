@@ -50,22 +50,18 @@
 
     <!-- Estudar -->
     <section id="tab-estudar" class="panel">
-      <div id="studyMode" class="seg study-mode">
-        <button type="button" data-v="local">Neste app</button>
-        <button type="button" data-v="anki">No Anki</button>
+      <div class="study-head">
+        <div id="studyMode" class="seg study-mode">
+          <button type="button" data-v="local">Neste app</button>
+          <button type="button" data-v="anki">No Anki</button>
+        </div>
+        <button type="button" id="deckNew" class="btn-icon" title="Novo deck ou importar" aria-label="Novo deck ou importar" data-icon="plus"></button>
+        <button type="button" id="ankiSync" class="btn-icon" title="Sincronizar com o AnkiWeb" aria-label="Sincronizar com o AnkiWeb" data-icon="refresh"></button>
       </div>
 
       <div id="localStudy">
       <div id="deckView">
-        <div id="deckSummary" class="deck-summary"></div>
-        <table class="decks">
-          <thead><tr><th>Deck</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th><th></th></tr></thead>
-          <tbody id="deckList"></tbody>
-        </table>
-        <div class="row">
-          <button id="newDeck" class="secondary" data-icon="plus">Novo deck</button>
-          <button id="importApkg" class="secondary" data-icon="upload">Importar .apkg</button>
-        </div>
+        <div id="deckList" class="decks"></div>
         <form id="deckEdit" class="settings hidden">
           <fieldset>
             <legend>Deck</legend>
@@ -111,21 +107,13 @@
           <button class="rate good" data-r="3"><small></small>Bom</button>
           <button class="rate easy" data-r="4"><small></small>Fácil</button>
         </div>
-        <div id="studyDone" class="empty hidden">Parabéns! Você terminou este deck por hoje.</div>
+        <div id="studyDone" class="study-end hidden"></div>
       </div>
       </div>
 
       <div id="ankiStudy" class="hidden">
         <div id="ankiDecks">
-          <div id="ankiSummary" class="deck-summary"></div>
-          <table class="decks anki-decks">
-            <thead><tr><th>Deck do Anki</th><th class="n new">Novos</th><th class="n learn">Aprendendo</th><th class="n due">Revisão</th></tr></thead>
-            <tbody id="ankiDeckList"></tbody>
-          </table>
-          <div class="row">
-            <button type="button" id="ankiSync" class="secondary" data-icon="refresh">Sincronizar</button>
-          </div>
-          <p id="ankiHint" class="hint"></p>
+          <div id="ankiDeckList" class="decks"></div>
         </div>
 
         <div id="ankiSession" class="study hidden">
@@ -153,7 +141,7 @@
             <button type="button" id="ankiShow">Mostrar resposta <kbd>Espaço</kbd></button>
           </div>
           <div id="ankiRateRow" class="answer-row hidden"></div>
-          <div id="ankiDone" class="empty hidden">Parabéns! Você terminou este deck por hoje.</div>
+          <div id="ankiDone" class="study-end hidden"></div>
         </div>
       </div>
     </section>
@@ -410,6 +398,28 @@
     </section>
   </main>
 
+  <!-- Cards do deck: takes the screen; the windows it opens come after it -->
+  <div id="deckCards" class="overlay page hidden" role="dialog" aria-labelledby="deckCardsName">
+    <div class="sheet">
+      <div class="page-top">
+        <button type="button" id="deckCardsClose" class="btn-icon" title="Voltar" aria-label="Voltar" data-icon="chevron-left"></button>
+        <h2 id="deckCardsName"></h2>
+        <button type="button" id="deckCardsAdd" class="btn-icon" title="Adicionar cards" aria-label="Adicionar cards" data-icon="plus"></button>
+        <button type="button" id="deckCardsSelect" class="link">Selecionar</button>
+      </div>
+      <label class="search-box"><span class="search-ic" data-icon="search"></span><input id="deckCardsSearch" type="search" autocomplete="off" aria-label="Buscar nos cards"></label>
+      <div id="deckCardsKinds" class="chips">
+        <button type="button" data-kind="all">Todos</button>
+        <button type="button" data-kind="sentences">Só frases</button>
+        <button type="button" data-kind="words">Só palavras</button>
+        <button type="button" data-kind="ours">Criados neste app</button>
+      </div>
+      <ul id="deckCardsList" class="card-rows"></ul>
+      <div id="deckCardsBar" class="cards-bar hidden"><strong id="deckCardsCount"></strong><span class="grow"></span>
+        <button type="button" class="danger" data-act="delete">Apagar</button><button type="button" data-act="move">Mover</button></div>
+    </div>
+  </div>
+
   <div id="send" class="overlay hidden" role="dialog" aria-labelledby="sendTitle">
     <div class="sheet">
       <div class="row head">
@@ -544,6 +554,33 @@
     <div class="sheet wide">
       <div class="row"><strong>Licenças de software</strong><span class="grow"></span><button id="closeLicenses" class="link">Fechar</button></div>
       <iframe id="licensesFrame" title="Licenças de software"></iframe>
+    </div>
+  </div>
+
+  <div id="deckMenu" class="overlay up hidden" role="dialog" aria-labelledby="deckMenuTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="deckMenuTitle"></h2><span class="grow"></span>
+        <button type="button" id="deckMenuClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <div id="deckMenuList" class="menu-list"></div>
+    </div>
+  </div>
+
+  <div id="cardEdit" class="overlay hidden" role="dialog" aria-labelledby="cardEditTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="cardEditTitle">Editar card</h2><span class="grow"></span>
+        <button type="button" id="cardEditClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <div id="cardEditFields"></div>
+      <p id="cardEditHint" class="hint"></p>
+      <div class="row"><button type="button" id="cardEditDelete" class="danger">Apagar</button><button type="button" id="cardEditMove" class="secondary">Mover</button><span class="grow"></span><button type="button" id="cardEditSave"><span>Salvar</span></button></div>
+    </div>
+  </div>
+
+  <div id="moveCards" class="overlay up hidden" role="dialog" aria-labelledby="moveCardsTitle">
+    <div class="sheet narrow">
+      <div class="row head"><h2 id="moveCardsTitle"></h2><span class="grow"></span>
+        <button type="button" id="moveCardsClose" class="btn-icon" title="Fechar" aria-label="Fechar" data-icon="x"></button></div>
+      <p class="hint">O progresso de cada card vai junto.</p>
+      <div id="moveCardsList" class="menu-list"></div>
     </div>
   </div>
 

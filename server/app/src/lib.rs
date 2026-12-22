@@ -73,6 +73,11 @@ async fn translate_sentence(engine: State<'_, Engine>, text: String, fresh: Opti
     engine.translate_sentence(&text, fresh.unwrap_or(false)).await.map_err(err)
 }
 
+#[tauri::command]
+async fn are_sentences(app: tauri::AppHandle, texts: Vec<String>) -> CmdResult<Vec<bool>> {
+    blocking(app, move |e| e.are_sentences(&texts)).await
+}
+
 /// The words of a sentence as they stand in it, for the "Texto" tab.
 #[tauri::command]
 fn phrases(engine: State<'_, Engine>, text: String) -> CmdResult<Vec<engine::Phrase>> {
@@ -442,6 +447,46 @@ fn delete_deck(engine: State<'_, Engine>, id: i64) -> CmdResult<()> {
 }
 
 #[tauri::command]
+fn deck_notes(engine: State<'_, Engine>, deck_id: i64) -> CmdResult<Vec<srs::DeckNote>> {
+    engine.deck_notes(deck_id).map_err(err)
+}
+
+#[tauri::command]
+fn save_note(engine: State<'_, Engine>, id: i64, note: srs::NoteInput) -> CmdResult<()> {
+    engine.save_note(id, &note).map_err(err)
+}
+
+#[tauri::command]
+fn move_notes(engine: State<'_, Engine>, ids: Vec<i64>, deck: String) -> CmdResult<usize> {
+    engine.move_notes(&ids, &deck).map_err(err)
+}
+
+#[tauri::command]
+fn delete_notes(engine: State<'_, Engine>, ids: Vec<i64>) -> CmdResult<()> {
+    engine.delete_notes(&ids).map_err(err)
+}
+
+#[tauri::command]
+async fn anki_notes(app: tauri::AppHandle, engine: State<'_, Engine>, deck: String) -> CmdResult<Vec<engine::AnkiNote>> {
+    with_cards!(app, engine, from => engine.anki_notes(from, &deck).await)
+}
+
+#[tauri::command]
+async fn anki_save_note(app: tauri::AppHandle, engine: State<'_, Engine>, id: i64, fields: Vec<engine::AnkiField>, new_sentence: bool) -> CmdResult<()> {
+    with_cards!(app, engine, to => engine.anki_save_note(to, id, fields, new_sentence).await)
+}
+
+#[tauri::command]
+async fn anki_move_notes(app: tauri::AppHandle, engine: State<'_, Engine>, ids: Vec<i64>, from: String, to: String) -> CmdResult<()> {
+    with_cards!(app, engine, at => engine.anki_move_notes(at, &ids, &from, &to).await)
+}
+
+#[tauri::command]
+async fn anki_delete_notes(app: tauri::AppHandle, engine: State<'_, Engine>, ids: Vec<i64>) -> CmdResult<()> {
+    with_cards!(app, engine, at => engine.anki_delete_notes(at, &ids).await)
+}
+
+#[tauri::command]
 fn deck_covers(engine: State<'_, Engine>) -> CmdResult<std::collections::HashMap<String, String>> {
     engine.deck_covers().map_err(err)
 }
@@ -526,6 +571,7 @@ pub fn run() {
             translate_vocabulary,
             translate_sentence,
             phrases,
+            are_sentences,
             link_translation,
             word_info,
             corpus_examples,
@@ -565,6 +611,14 @@ pub fn run() {
             update_deck,
             delete_deck,
             deck_covers,
+            deck_notes,
+            save_note,
+            move_notes,
+            delete_notes,
+            anki_notes,
+            anki_save_note,
+            anki_move_notes,
+            anki_delete_notes,
             set_deck_cover,
             remove_deck_cover,
             add_to_deck,

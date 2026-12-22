@@ -5,6 +5,10 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+- **Corrigido: "O card mudou no Anki; essa resposta não foi contada"**. Quando um card que você estava aprendendo vencia enquanto outro estava na tela, o app descartava a sua resposta. Agora ela é gravada, e o app confere se o AnkiDroid gravou mesmo.
+- **Lista de decks nova**: o total de hoje com o botão **Estudar**, os decks com cards em destaque e os que estão em dia embaixo.
+- **Cards do deck**: nos três pontinhos do deck, veja todos os cards, busque, filtre (só frases, só palavras, criados neste app), adicione, edite, mova para outro deck com o progresso ou apague. Funciona nos decks deste app e nos do Anki/AnkiDroid.
+- **Fim de deck com o próximo**: ao terminar um deck, o app mostra qual é o próximo e você escolhe continuar ou parar.
 - **Tela de estudo limpa**: só o deck, o card e as respostas. O card ocupa a tela, com a frase no centro, e no celular o menu de baixo some durante a revisão.
 - **Quanto falta**: uma barra e "Faltam 9 de 20", com novos, aprendendo e revisão, também nos decks do Anki/AnkiDroid.
 - **Botão de furigana na revisão** (ou a tecla F): desliga a leitura em todos os cards, na pergunta e na resposta, até você ligar de novo.

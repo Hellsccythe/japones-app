@@ -4,6 +4,7 @@
 pub mod apkg;
 pub mod connect;
 pub mod droid;
+pub mod manage;
 pub mod review;
 #[cfg(test)]
 mod testing;

@@ -388,28 +388,12 @@ legend { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing:
 .credits .note { color: var(--warn); }
 
 /* ---------- study ---------- */
-.decks { width: 100%; max-width: 760px; border-collapse: separate; border-spacing: 0; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.decks th, .decks td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; }
-.decks tr:last-child td { border-bottom: none; }
-.decks th { color: var(--muted); font-weight: 500; font-size: 12px; }
-.decks .n { text-align: right; width: 90px; font-variant-numeric: tabular-nums; }
-.decks .new, .counts .new { color: var(--pos-noun); }
-.decks .learn, .counts .learn { color: var(--bad); }
-.decks .due, .counts .due { color: var(--ok); }
-.decks .zero { color: var(--faint); }
+.counts .new { color: var(--pos-noun); }
+.counts .learn { color: var(--bad); }
+.counts .due { color: var(--ok); }
 
-.decks .deck-name { background: none; border: none; color: var(--text); padding: 0; font-weight: 600; text-align: left; }
-.decks .deck-name:hover { color: var(--accent); filter: none; }
-.decks .total { color: var(--muted); font-size: 12px; margin-left: 6px; }
-.decks td:last-child { text-align: right; width: 40px; }
-.decks td.empty { text-align: left; }
-:is(#deckList tr[data-id], #ankiDeckList tr[data-deck]) { cursor: pointer; transition: background .15s; }
-:root:not([data-style='colorido']) :is(#deckList tr[data-id], #ankiDeckList tr[data-deck]):is(:hover, :active) { background: var(--surface-2); }
-.decks .gear { width: 30px; height: 30px; }
 /* Deck cover: a picture or the first letter; tapping it changes the picture. */
-.deck-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.deck-head > div { min-width: 0; }
-button.deck-cover { flex: none; width: 40px; height: 40px; padding: 0; border: none; border-radius: 8px; overflow: hidden; background: var(--accent-soft); color: var(--accent); font-family: var(--jp); font-size: 20px; font-weight: 500; }
+button.deck-cover { flex: none; width: 52px; height: 52px; min-height: 0; padding: 0; border: none; border-radius: 8px; overflow: hidden; background: var(--accent-soft); color: var(--accent); font-family: var(--jp); font-size: 20px; font-weight: 500; }
 button.deck-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 button.deck-cover:hover:not(:disabled) { filter: none; box-shadow: 0 0 0 3px var(--ring); }
 .cover-body { display: flex; align-items: center; gap: 16px; margin: 10px 0 18px; }
@@ -417,15 +401,96 @@ button.deck-cover:hover:not(:disabled) { filter: none; box-shadow: 0 0 0 3px var
 .cover-preview .deck-cover { width: 96px; height: 96px; font-size: 44px; border-radius: 14px; pointer-events: none; }
 #deckEdit { margin-top: 16px; }
 
-.study-mode { margin-bottom: 14px; }
-.anki-decks td:last-child { width: 90px; }
-.anki-decks .deck-name { overflow-wrap: anywhere; }
-.anki-decks [data-permit] { display: block; margin-top: 12px; }
+.study-head { display: flex; align-items: center; gap: 8px; max-width: 760px; margin-bottom: 14px; }
+.study-head .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; }
+.study-head .seg button { height: 38px; min-height: 0; font-weight: 500; }
+.study-head .seg button.on { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+.study-head .btn-icon { flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .10); }
+
+/* The deck list: today's total, decks with cards, then the ones up to date. */
+.decks { max-width: 760px; }
+.decks .empty { padding: 24px 8px; color: var(--muted); text-align: center; }
+.decks .empty button { margin-top: 12px; }
+.deck-hero { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 18px; background: var(--accent-fill, var(--accent)); color: var(--on-accent); }
+.deck-hero > b { font-family: var(--jp); font-size: 34px; line-height: 1; }
+.deck-hero > div { flex: 1; line-height: 1.35; }
+.deck-hero small { display: block; opacity: .88; font-size: 13px; }
+.deck-hero button { background: var(--on-accent); color: var(--accent); border-radius: 12px; padding: 11px 18px; font-weight: 600; }
+.deck-group { margin: 18px 4px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.deck-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.deck-row { display: flex; align-items: center; gap: 12px; padding: 12px 6px 12px 12px; border-radius: 16px; background: var(--surface); box-shadow: 0 1px 5px rgb(0 0 0 / .08); cursor: pointer; transition: background .15s; }
+.deck-row:hover, .deck-row:active { background: var(--surface-2); }
+.deck-row:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.deck-info { flex: 1; min-width: 0; }
+.deck-name { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.deck-in, .deck-info > small { display: block; color: var(--muted); font-size: 12.5px; }
+.deck-counts { display: flex; flex-wrap: wrap; gap: 0 9px; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.deck-counts .new b { color: var(--pos-noun); }
+.deck-counts .learn b { color: var(--bad); }
+.deck-counts .due b { color: var(--ok); }
+.deck-bar { display: flex; gap: 2px; height: 5px; margin-top: 7px; }
+.deck-bar i { border-radius: 5px; min-width: 5px; }
+.deck-bar .new { background: var(--pos-noun); }
+.deck-bar .learn { background: var(--bad); }
+.deck-bar .due { background: var(--ok); }
+.deck-due { flex: none; min-width: 44px; padding: 6px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 17px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.deck-more { flex: none; width: 34px; height: 40px; }
+.deck-more .ic { stroke-width: 3; }
+.deck-ok { flex: none; color: var(--ok); display: flex; }
+.deck-list:has(.done) { gap: 2px; }
+.deck-row.done { background: none; box-shadow: none; padding-block: 8px; }
+.deck-row.done:hover, .deck-row.done:active { background: var(--surface-2); }
+.deck-row.done .deck-name { font-size: 16px; color: var(--muted); }
+.deck-row.done button.deck-cover { width: 42px; height: 42px; font-size: 19px; }
+
+/* The end of a deck. */
+.study-end { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px 6px; text-align: center; }
+.study-end.hidden { display: none; }
+.study-end h2 { margin: 0; font-size: 24px; }
+.study-end p { margin: 0; color: var(--muted); }
+.end-mark { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.study-end .deck-row { width: min(420px, 100%); text-align: left; padding-right: 12px; cursor: default; pointer-events: none; }
+.study-end > button:not(.link) { width: min(420px, 100%); height: 54px; border-radius: 14px; font-size: 16px; }
+
+/* Cards do deck. */
+.overlay.page { padding: 0; }
+.overlay.page > .sheet { width: 100%; height: 100%; max-width: none; border: none; border-radius: 0; background: var(--bg); display: flex; flex-direction: column; gap: 12px; padding: calc(12px + var(--sa-top)) max(12px, calc(50% - 380px)) calc(12px + var(--sa-bottom)); overflow: hidden; }
+.page-top { display: flex; align-items: center; gap: 4px; }
+.page-top h2 { flex: 1; min-width: 0; margin: 0 4px; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-top .btn-icon { width: 42px; height: 42px; flex: none; }
+.page-top .link { color: var(--accent); font-weight: 600; padding: 8px; }
+.page .search-box { flex: none; }
+.chips { display: flex; gap: 8px; flex: none; overflow-x: auto; scrollbar-width: none; }
+.chips button { flex: none; min-height: 34px; padding: 6px 13px; border-radius: 20px; background: var(--surface-2); color: var(--muted); font-size: 13px; }
+.chips button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.card-rows { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; border-radius: 16px; background: var(--surface); box-shadow: 0 1px 5px rgb(0 0 0 / .08); }
+.card-rows li + li { border-top: 1px solid var(--border); }
+.card-rows .empty { padding: 32px 16px; text-align: center; color: var(--muted); }
+.card-rows .more { width: 100%; padding: 14px; color: var(--accent); }
+button.card-row { width: 100%; justify-content: flex-start; gap: 12px; padding: 11px 14px; border: none; border-radius: 0; background: none; color: var(--text); text-align: left; font-weight: 400; }
+button.card-row:hover:not(:disabled) { background: var(--surface-2); filter: none; }
+button.card-row.on { background: var(--accent-soft); }
+.card-text { min-width: 0; flex: 1; }
+.card-text .jp { display: block; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+.card-text small { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tick { display: none; flex: none; width: 24px; height: 24px; border: 2px solid var(--border); border-radius: 7px; place-items: center; color: var(--on-accent); }
+.selecting .tick { display: grid; }
+.on .tick { background: var(--accent); border-color: var(--accent); }
+.cards-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+.cards-bar.hidden { display: none; }
+#cardEdit .field { display: block; margin: 10px 0; font-size: 13.5px; color: var(--muted); }
+#cardEdit textarea { margin-top: 4px; color: var(--text); font-family: var(--jp); font-size: 16px; min-height: 0; field-sizing: content; }
+.menu-list { display: flex; flex-direction: column; margin-top: 8px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
+.menu-list button { justify-content: flex-start; gap: 10px; min-height: 50px; padding: 12px 16px; border: none; border-radius: 0; background: var(--surface); color: var(--text); font-size: 15px; text-align: left; }
+.menu-list button + button { border-top: 1px solid var(--border); }
+.menu-list button:hover:not(:disabled) { background: var(--surface-2); filter: none; }
+.menu-list small { margin-left: auto; color: var(--muted); }
+.menu-list [data-new] { color: var(--accent); }
 #ankiFrame { width: 100%; flex: 1; min-height: 300px; border: none; border-radius: inherit; background: #fff; pointer-events: none; }
 #ankiFrame.scrolls { pointer-events: auto; }
 .study { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 /* Only the card matters during a review: the deck switch steps aside. */
-#tab-estudar:has(.study:not(.hidden)) #studyMode { display: none; }
+#tab-estudar:has(.study:not(.hidden)) .study-head { display: none; }
 .study-top { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .study-top > strong { flex: 1; min-width: 0; margin-left: 4px; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .study-top .btn-icon { width: 42px; height: 42px; flex: none; }
@@ -471,7 +536,6 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
 .rate small { color: var(--muted); }
 @media (max-width: 600px) {
   .answer-row button { min-width: 0; flex: 1; padding: 8px 4px; }
-  .decks .n { width: auto; }
 }
 
 /* ---------- overlays ---------- */
@@ -561,7 +625,7 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .cfg-sec { padding: 14px; }
   .cfg-sec .back { display: inline-flex; }
   button { min-height: 40px; }
-  button.link, button.icon, .decks .gear, .legend-item { min-height: 0; }
+  button.link, button.icon, .legend-item { min-height: 0; }
   .search-box { flex-basis: 100%; min-width: 0; }
   .search > button { flex: 1; }
   .ex { padding: 12px 12px 8px; }
@@ -573,8 +637,9 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .ex .sentence { font-size: calc(var(--jp-size) - 2px); }
   .t-line { padding: 12px; }
   .settings label.inline { align-items: flex-start; }
-  .decks th, .decks td { padding: 8px 6px; }
-  .decks .total { display: block; margin-left: 0; }
+
+  .overlay.up { align-items: flex-end; padding: 0; }
+  .overlay.up > .sheet { width: 100%; border-radius: 22px 22px 0 0; padding-bottom: calc(20px + var(--sa-bottom)); }
 
   /* Study: the card takes the screen, with the answers right under it within thumb reach. */
   body:has(#tab-estudar.active .study:not(.hidden)) :is(.sidebar, #updateBar) { display: none; }

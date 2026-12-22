@@ -21,6 +21,8 @@ use tts::embedded::EmbeddedTts;
 use jp_core::{Analyzer, Segment, Token};
 use serde::{Deserialize, Serialize};
 
+use anki::manage::Manager;
+pub use anki::manage::{Field as AnkiField, Note as AnkiNote};
 pub use anki::review::DeckStats as AnkiDeck;
 use anki::review::Reviewer;
 pub use anki_study::{AnkiAnswer, AnkiButton, AnkiCardView, AnkiContent};
@@ -343,6 +345,11 @@ impl Engine {
         let (entries, rows) = vocab::merge_translations(entries, &missing, &translations);
         self.store.lock().unwrap().save_glosses(&rows, &lang)?;
         Ok(entries)
+    }
+
+    /// For each text, whether it is a sentence rather than a word.
+    pub fn are_sentences(&self, texts: &[String]) -> Result<Vec<bool>> {
+        texts.iter().map(|t| Ok(phrases::is_sentence(&self.analyzer.morphs(t)?))).collect()
     }
 
     /// A sentence cut into the words as they stand in it, with dictionary
@@ -882,7 +889,59 @@ impl Engine {
         Ok(from.sync().await?)
     }
 
+    // ---- the cards of Anki's decks ----
+
+    pub async fn anki_notes(&self, from: &impl Manager, deck: &str) -> Result<Vec<anki::manage::Note>> {
+        Ok(from.deck_notes(deck).await?)
+    }
+
+    /// Saves the fields of a note. With `new_sentence`, a note of this app gets
+    /// its furigana again and loses the audio, which said the old sentence.
+    pub async fn anki_save_note(&self, to: &impl Manager, id: i64, mut fields: Vec<anki::manage::Field>, new_sentence: bool) -> Result<()> {
+        if new_sentence {
+            let sentence = fields.iter().find(|f| f.name == "Sentence").map(|f| f.value.trim().to_string()).unwrap_or_default();
+            if sentence.is_empty() {
+                bail!("a frase não pode ficar vazia");
+            }
+            for f in &mut fields {
+                match f.name.as_str() {
+                    "Furigana" => f.value = self.analyzer.to_anki(&sentence)?,
+                    "Audio" => f.value.clear(),
+                    _ => {}
+                }
+            }
+        }
+        Ok(to.save_note(id, &fields).await?)
+    }
+
+    pub async fn anki_move_notes(&self, at: &impl Manager, ids: &[i64], from: &str, to: &str) -> Result<()> {
+        Ok(at.move_notes(ids, from, to).await?)
+    }
+
+    pub async fn anki_delete_notes(&self, at: &impl Manager, ids: &[i64]) -> Result<()> {
+        Ok(at.delete_notes(ids).await?)
+    }
+
     // ---- study (decks inside the app) ----
+
+    pub fn deck_notes(&self, deck_id: i64) -> Result<Vec<srs::DeckNote>> {
+        Ok(self.srs.lock().unwrap().deck_notes(deck_id)?)
+    }
+
+    pub fn save_note(&self, id: i64, note: &srs::NoteInput) -> Result<()> {
+        Ok(self.srs.lock().unwrap().update_note(id, note)?)
+    }
+
+    /// Moves notes to `deck` (created if needed). Returns how many moved.
+    pub fn move_notes(&self, ids: &[i64], deck: &str) -> Result<usize> {
+        let mut srs = self.srs.lock().unwrap();
+        let deck = srs.deck_id(deck)?;
+        Ok(srs.move_notes(ids, deck)?)
+    }
+
+    pub fn delete_notes(&self, ids: &[i64]) -> Result<()> {
+        Ok(self.srs.lock().unwrap().delete_notes(ids)?)
+    }
 
     pub fn decks(&self) -> Result<Vec<srs::DeckView>> {
         Ok(self.srs.lock().unwrap().decks()?)

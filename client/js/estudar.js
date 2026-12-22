@@ -1,10 +1,11 @@
 // "Estudar" tab: decks, deck options, backup and the review session.
 
 import { openAddCards } from './add-cards.js';
-import { $, invoke, dialog, toast, busy, escapeHtml, play, stopAudio } from './api.js';
+import { $, invoke, dialog, toast, busy, play, stopAudio } from './api.js';
 import { tokensHtml } from './render.js';
-import { icon } from './icons.js';
-import { rowLook, summaryHtml } from './deck-look.js';
+import { deckListHtml, endHtml, hasSubs, nextDeck } from './deck-list.js';
+import { openMenu } from './deck-menu.js';
+import { openDeckCards } from './deck-cards.js';
 import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
 import { progress, progressHtml } from './study-rules.js';
@@ -14,6 +15,7 @@ let editing = null;
 let studyDeck = null;
 let studyCard = null;
 let shownAt = 0;
+let answered = 0; // in this session
 let studyTotal = 0; // the most cards this session had
 
 /** Seconds → "<1min", "10min", "3h", "4d", "2 meses", "1,5 ano". */
@@ -31,24 +33,28 @@ function fmtInterval(secs) {
   return y.toLocaleString('pt-BR') + (y < 2 ? ' ano' : ' anos');
 }
 
+/** A deck as the shared list draws it. */
+const forList = (d) => ({ id: d.id, name: d.name, fresh: d.counts.new, learn: d.counts.learning, review: d.counts.review });
+const cover = (d) => coverFor(coverKey('app', d.id), d.name);
+
 export async function renderDecks() {
   try {
     [decks] = await Promise.all([invoke('decks'), loadCovers()]);
   } catch (e) {
     return toast(String(e), true);
   }
-  const num = (n, cls) => `<td class="n ${n ? cls : 'zero'}">${n}</td>`;
-  $('#deckList').innerHTML =
-    decks
-      .map(
-        (d) => `<tr data-id="${d.id}" ${rowLook(d.name, d.counts.new, d.counts.learning, d.counts.review)}>
-      <td><div class="deck-head">${coverFor(coverKey('app', d.id), d.name)}<div><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button><span class="total">${d.counts.total} cards</span></div></div></td>
-      ${num(d.counts.new, 'new')}${num(d.counts.learning, 'learn')}${num(d.counts.review, 'due')}
-      <td><button class="btn-icon gear" title="Opções" aria-label="Opções do deck">${icon('sliders', 16)}</button></td>
-    </tr>`,
-      )
-      .join('') || '<tr><td colspan="5" class="empty">Nenhum deck ainda. Adicione frases em “Frases” ou importe um .apkg.</td></tr>';
-  $('#deckSummary').innerHTML = summaryHtml(decks.map((d) => ({ name: d.name, new: d.counts.new, learn: d.counts.learning, review: d.counts.review })));
+  $('#deckList').innerHTML = decks.length
+    ? deckListHtml(decks.map(forList), cover)
+    : '<p class="empty">Nenhum deck ainda. Adicione frases em “Frases” ou toque no + para criar um deck ou importar um .apkg.</p>';
+}
+
+function deckMenu(deck) {
+  openMenu(deck.name.split('::').join(' › '), [
+    { label: 'Ver e organizar os cards', hint: String(deck.counts.total), run: () => openDeckCards({ id: deck.id, name: deck.name, dest: 'app', hasSubs: hasSubs(decks, deck) }, renderDecks) },
+    { label: 'Adicionar cards', run: () => openAddCards(deck.name, 'app', renderDecks) },
+    { label: 'Trocar a capa', run: () => openCover(coverKey('app', deck.id), deck.name, renderDecks) },
+    { label: 'Nome, limites, exportar ou apagar', run: () => openDeckEdit(deck) },
+  ]);
 }
 
 function openDeckEdit(deck) {
@@ -58,12 +64,14 @@ function openDeckEdit(deck) {
   f.elements.new_per_day.value = deck.new_per_day;
   f.elements.reviews_per_day.value = deck.reviews_per_day;
   f.classList.remove('hidden');
+  f.scrollIntoView({ block: 'center' });
   f.elements.name.focus();
 }
 
 function startStudy(deck) {
   studyDeck = deck;
   studyTotal = 0;
+  answered = 0;
   $('#studyProgress').innerHTML = '';
   $('#studyDeck').textContent = deck.name;
   $('#deckView').classList.add('hidden');
@@ -96,6 +104,14 @@ async function renderProgress() {
   $('#studyProgress').innerHTML = progressHtml(studyTotal, counts, current);
 }
 
+async function renderEnd() {
+  const mine = studyDeck;
+  [decks] = await Promise.all([invoke('decks'), loadCovers()]);
+  const deck = decks.find((d) => d.id === mine?.id);
+  if (!deck || studyDeck !== mine) return;
+  $('#studyDone').innerHTML = endHtml({ deck: forList(deck), answered, next: nextDeck(decks.map(forList), deck.name), cover });
+}
+
 async function nextCard() {
   try {
     studyCard = await invoke('next_card', { deckId: studyDeck.id });
@@ -108,7 +124,7 @@ async function nextCard() {
   $('#rateRow').classList.add('hidden');
   $('#studyDone').classList.toggle('hidden', !done);
   renderProgress().catch(() => {});
-  if (done) return;
+  if (done) return renderEnd().catch((e) => toast(String(e), true));
   const colored = studyCard.tokens?.length;
   $('#cardSentence').innerHTML = colored ? tokensHtml(studyCard.tokens) : studyCard.furigana_html;
   $('#cardTranslation').textContent = studyCard.translation;
@@ -136,21 +152,57 @@ async function rate(r) {
   studyCard = null;
   try {
     await invoke('answer_card', { cardId, rating: r, tookMs });
+    answered++;
   } catch (e) {
     toast(String(e), true);
   }
   nextCard();
 }
 
+async function newDeck() {
+  const name = prompt('Nome do deck (use :: para subdecks, ex.: Japonês::Verbos)')?.trim();
+  if (!name) return;
+  await busy($('#deckNew'), () => invoke('create_deck', { name }));
+  renderDecks();
+}
+
+const importApkg = () =>
+  busy($('#deckNew'), async () => {
+    const path = await dialog.open({ multiple: false, filters: [{ name: 'Anki', extensions: ['apkg', 'colpkg'] }] });
+    if (!path) return;
+    const base = String(path).split(/[\\/]/).pop().replace(/\.\w+$/, '');
+    const deck = prompt('Importar para qual deck?', base)?.trim();
+    if (!deck) return;
+    const r = await invoke('import_apkg', { path, deck });
+    toast(`${r.found} notas no arquivo, ${r.added} novas em ${deck}.`);
+    renderDecks();
+  });
+
 export function init() {
+  const byId = (id) => decks.find((d) => d.id === Number(id));
   $('#deckList').addEventListener('click', (e) => {
-    const row = e.target.closest('tr[data-id]');
+    if (e.target.closest('[data-study]')) return startStudy(byId(nextDeck(decks.map(forList)).id));
+    const row = e.target.closest('.deck-row');
     if (!row) return;
-    const deck = decks.find((d) => d.id === Number(row.dataset.id));
+    const deck = byId(row.dataset.id);
     if (e.target.closest('.deck-cover')) openCover(coverKey('app', deck.id), deck.name, renderDecks);
-    else if (e.target.closest('.gear')) openDeckEdit(deck);
+    else if (e.target.closest('.deck-more')) deckMenu(deck);
     else startStudy(deck);
   });
+  $('#deckList').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('.deck-row')) {
+      e.stopPropagation(); // it would also answer the first card
+      startStudy(byId(e.target.dataset.id));
+    }
+  });
+  $('#studyDone').addEventListener('click', (e) => {
+    if (e.target.closest('[data-stop]')) leaveStudy();
+    else if (e.target.closest('[data-next]')) startStudy(byId(nextDeck(decks.map(forList), studyDeck.name).id));
+  });
+  $('#deckNew').addEventListener('click', () => openMenu('Decks deste app', [
+    { label: 'Novo deck', run: newDeck },
+    { label: 'Importar .apkg', hint: 'do Anki', run: importApkg },
+  ]));
 
   $('#closeDeckEdit').addEventListener('click', () => $('#deckEdit').classList.add('hidden'));
 
@@ -190,28 +242,6 @@ export function init() {
       if (!path) return;
       const n = await invoke('export_deck_apkg', { deckId: editing.id, path, withAudio: $('#deckAudio').checked });
       toast(`${n} cards exportados, com o progresso e o histórico de revisões. Importe no Anki em Arquivo › Importar.`);
-    }),
-  );
-
-  $('#newDeck').addEventListener('click', async (e) => {
-    const name = prompt('Nome do deck (use :: para subdecks, ex.: Japonês::Verbos)');
-    if (!name?.trim()) return;
-    await busy(e.currentTarget, async () => {
-      await invoke('create_deck', { name: name.trim() });
-      renderDecks();
-    });
-  });
-
-  $('#importApkg').addEventListener('click', (e) =>
-    busy(e.currentTarget, async () => {
-      const path = await dialog.open({ multiple: false, filters: [{ name: 'Anki', extensions: ['apkg', 'colpkg'] }] });
-      if (!path) return;
-      const base = String(path).split(/[\\/]/).pop().replace(/\.\w+$/, '');
-      const deck = prompt('Importar para qual deck?', base)?.trim();
-      if (!deck) return;
-      const r = await invoke('import_apkg', { path, deck });
-      toast(`${r.found} notas no arquivo, ${r.added} novas em ${deck}.`);
-      renderDecks();
     }),
   );
 

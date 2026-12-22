@@ -6,7 +6,9 @@ import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid
 import { ankiMessage } from './anki.js';
 import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn } from './anki-view.js';
 import { openSection } from './config.js';
-import { rowLook, summaryHtml } from './deck-look.js';
+import { deckListHtml, endHtml, hasSubs, nextDeck } from './deck-list.js';
+import { openMenu } from './deck-menu.js';
+import { openDeckCards } from './deck-cards.js';
 import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
 import { tokensHtml } from './render.js';
@@ -27,31 +29,44 @@ const errorToast = (err, prefix = '') => {
   toast(prefix + m.text, true, actions);
 };
 
+/** A deck as the shared list draws it. */
+const forList = (d) => ({ id: d.id, name: d.name, fresh: d.new, learn: d.learn, review: d.review });
+const cover = (d) => coverFor(coverKey('anki', d.id), d.name);
+let decks = [];
+
+async function fetchDecks() {
+  const [list] = await Promise.all([invoke('anki_decks'), loadCovers()]);
+  decks = list.map(forList);
+}
+
 async function renderDecks() {
-  const num = (n, cls) => `<td class="n ${n ? cls : 'zero'}">${n}</td>`;
-  const row = (html) => `<tr><td colspan="4" class="empty">${html}</td></tr>`;
-  let decks;
   try {
-    [decks] = await Promise.all([invoke('anki_decks'), loadCovers()]);
+    await fetchDecks();
   } catch (err) {
     const next =
       String(err) === 'anki:droid_permission'
         ? '<button type="button" data-permit>Permitir acesso ao AnkiDroid</button>'
-        : '<button type="button" class="link" data-retry>Tentar de novo</button>';
-    $('#ankiSummary').innerHTML = '';
-    $('#ankiDeckList').innerHTML = row(`${escapeHtml(ankiMessage(err).text)} ${next}`);
+        : '<button type="button" class="secondary" data-retry>Tentar de novo</button>';
+    $('#ankiDeckList').innerHTML = `<div class="empty">${escapeHtml(ankiMessage(err).text)}<br>${next}</div>`;
     return;
   }
-  $('#ankiSummary').innerHTML = summaryHtml(decks);
-  $('#ankiDeckList').innerHTML =
-    decks
-      .map(
-        (d) => `<tr data-deck="${escapeHtml(d.name)}" data-id="${d.id}" ${rowLook(d.name, d.new, d.learn, d.review)}>
-      <td><div class="deck-head">${coverFor(coverKey('anki', d.id), d.name)}<div><button class="deck-name" title="Estudar">${escapeHtml(d.name)}</button>${d.total ? `<span class="total">${d.total} cards</span>` : ''}</div></div></td>
-      ${num(d.new, 'new')}${num(d.learn, 'learn')}${num(d.review, 'due')}
-    </tr>`,
-      )
-      .join('') || row('Nenhum deck no Anki ainda.');
+  $('#ankiDeckList').innerHTML = deckListHtml(decks, cover) || '<p class="empty">Nenhum deck no Anki ainda.</p>';
+}
+
+function deckMenu(deck) {
+  openMenu(deck.name.split('::').join(' › '), [
+    { label: 'Ver e organizar os cards', run: () => openDeckCards({ ...deck, dest: 'anki', hasSubs: hasSubs(decks, deck) }, renderDecks) },
+    { label: 'Adicionar cards', run: () => openAddCards(deck.name, 'anki', renderDecks) },
+    { label: 'Trocar a capa', run: () => openCover(coverKey('anki', deck.id), deck.name, renderDecks) },
+  ]);
+}
+
+async function renderEnd() {
+  const mine = session;
+  await fetchDecks();
+  const deck = decks.find((d) => d.name === mine?.deck);
+  if (!deck || session !== mine) return;
+  $('#ankiDone').innerHTML = endHtml({ deck, answered: mine.answered, next: nextDeck(decks, deck.name), cover });
 }
 
 const counting = latest();
@@ -85,7 +100,7 @@ function showCard(next) {
   $('#ankiRateRow').classList.add('hidden');
   $('#ankiDone').classList.toggle('hidden', !done);
   renderProgress().catch(() => {});
-  if (done) return;
+  if (done) return renderEnd().catch(errorToast);
 
   const ours = card.kind === 'ours';
   $('#ankiOurs').classList.toggle('hidden', !ours);
@@ -180,8 +195,11 @@ async function start(name) {
   try {
     const first = await invoke('anki_review_start', { deck: name });
     if (!current()) return;
-    session = { deck: name, answered: 0 };
-    $('#ankiDeckName').textContent = name;
+    // Going on to the next deck: what was answered before still has to be synced.
+    const unsynced = !!session && (session.unsynced || session.answered > 0);
+    session = { deck: name, answered: 0, unsynced };
+    $('#ankiProgress').innerHTML = '';
+    $('#ankiDeckName').textContent = name.split('::').pop();
     $('#ankiDecks').classList.add('hidden');
     $('#ankiSession').classList.remove('hidden');
     showCard(first);
@@ -205,7 +223,7 @@ async function leave() {
   closeSession();
   if (!mine) return;
   await pending;
-  if (mine.answered) await sync();
+  if (mine.answered || mine.unsynced) await sync();
   renderDecks();
 }
 
@@ -213,6 +231,8 @@ function showMode(mode) {
   for (const b of document.querySelectorAll('#studyMode button')) b.classList.toggle('on', b.dataset.v === mode);
   $('#localStudy').classList.toggle('hidden', mode !== 'local');
   $('#ankiStudy').classList.toggle('hidden', mode !== 'anki');
+  $('#deckNew').classList.toggle('hidden', mode !== 'local');
+  $('#ankiSync').classList.toggle('hidden', mode !== 'anki');
   if (mode === 'anki') {
     leaveStudy();
     renderDecks();
@@ -241,12 +261,25 @@ export function init() {
   $('#ankiDeckList').addEventListener('click', (e) => {
     if (e.target.closest('[data-retry]')) renderDecks();
     else if (e.target.closest('[data-permit]')) permit();
+    else if (e.target.closest('[data-study]')) start(nextDeck(decks).name);
     else {
-      const row = e.target.closest('tr[data-deck]');
-      if (!row) return;
-      if (e.target.closest('.deck-cover')) openCover(coverKey('anki', row.dataset.id), row.dataset.deck, renderDecks);
-      else start(row.dataset.deck);
+      const row = e.target.closest('.deck-row');
+      const deck = row && decks.find((d) => d.name === row.dataset.deck);
+      if (!deck) return;
+      if (e.target.closest('.deck-cover')) openCover(coverKey('anki', deck.id), deck.name, renderDecks);
+      else if (e.target.closest('.deck-more')) deckMenu(deck);
+      else start(deck.name);
     }
+  });
+  $('#ankiDeckList').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('.deck-row')) {
+      e.stopPropagation(); // it would also turn the first card
+      start(e.target.dataset.deck);
+    }
+  });
+  $('#ankiDone').addEventListener('click', (e) => {
+    if (e.target.closest('[data-stop]')) leave();
+    else if (e.target.closest('[data-next]')) start(nextDeck(decks, session.deck).name);
   });
   $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
   $('#ankiLeave').addEventListener('click', leave);
@@ -297,6 +330,5 @@ export function init() {
   try {
     stored = localStorage.getItem('studyMode');
   } catch {}
-  $('#ankiHint').textContent = say.hint;
   showMode(initialMode(stored));
 }

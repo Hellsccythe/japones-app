@@ -121,63 +121,22 @@ button.home-wod { width: 100%; flex-direction: column; gap: 4px; padding: 18px; 
 :root[data-style='colorido'] .home-words.chips button:nth-child(4n+4) { background: #077fa0; box-shadow: 0 4px 0 #055d76; }
 
 /* ---------- shared by the new styles ---------- */
-.deck-summary { display: none; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) :is(.decks, .decks tbody) { display: block; background: none; border: none; overflow: visible; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks thead { display: none; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks tbody { display: flex; flex-direction: column; gap: 10px; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; position: relative; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td { display: block; width: auto; border: none; padding: 0; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks :is(td:first-child, td.empty) { grid-column: 1 / -1; text-align: left; width: auto; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td:first-child { padding-right: 34px; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks .deck-name { font-size: 17px; overflow-wrap: anywhere; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks .total { display: block; margin: 0; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td:nth-child(5) { position: absolute; top: 10px; right: 10px; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td.n { text-align: center; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td.n::after { display: block; font-size: 11px; font-weight: 500; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td.n:nth-child(2)::after { content: "novos"; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td.n:nth-child(3)::after { content: "aprendendo"; }
-:root:is([data-style='violeta'], [data-style='washi'], [data-style='sakura'], [data-style='colorido']) .decks td.n:nth-child(4)::after { content: "revisão"; }
 
 /* ---------- Violeta ---------- */
-:root[data-style='violeta'] #studyMode button.on { background: var(--accent-fill); color: #fff; }
-:root[data-style='violeta'] .decks tr::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent-fill); }
-:root[data-style='violeta'] .decks td.n { padding: 8px 0; border-radius: 12px; font-size: 20px; font-weight: 700; background: color-mix(in srgb, currentColor 13%, transparent); }
-:root[data-style='violeta'] .decks td.zero { background: var(--surface-2); }
 :root[data-style='violeta'] .study .card { border-radius: 22px; border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(160deg, rgba(139, 92, 246, .7), rgba(236, 72, 153, .25), transparent 70%) border-box; box-shadow: 0 18px 50px rgba(139, 92, 246, .18); }
 :root[data-style='violeta'] .rate { border-radius: 16px; }
 
 /* ---------- Washi ---------- */
 :root[data-style='washi'] :is(h2, .deck-name, .study-top strong) { font-family: var(--jp); }
-:root[data-style='washi'] #studyMode button.on { background: var(--accent); color: var(--on-accent); }
-:root[data-style='washi'] .decks tr { grid-template-columns: repeat(3, auto) 1fr; column-gap: 12px; row-gap: 2px; background: none; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 10px 2px; }
-:root[data-style='washi'] .decks tr:not(:has(.empty)) { padding-left: 66px; }
-:root[data-style='washi'] .decks button.deck-cover { position: absolute; left: 2px; top: 10px; width: 52px; height: 52px; font-size: 26px; color: var(--on-accent); background: var(--accent); border-radius: 6px; }
 :root[data-style='washi'] .cover-preview .deck-cover { position: static; width: 96px; height: 96px; font-size: 44px; color: var(--on-accent); background: var(--accent); }
-:root[data-style='washi'] .decks td:first-child { grid-column: 1 / -1; }
-:root[data-style='washi'] .decks td.n { display: flex; gap: 4px; text-align: left; font-size: 12px; align-items: baseline; }
 
 /* ---------- Sakura ---------- */
-:root[data-style='sakura'] #studyMode button.on { background: var(--accent); color: var(--on-accent); }
-:root[data-style='sakura'] .deck-summary:not(:empty) { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; }
-.deck-summary b { display: block; font-size: 18px; }
-.deck-summary span { color: var(--muted); font-size: 13px; }
-.deck-summary .ring { width: 80px; height: 80px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: conic-gradient(var(--pos-noun) 0 var(--p1), var(--accent) var(--p1) var(--p2), var(--ok) var(--p2) 100%); }
-.deck-summary .ring b { width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--bg); font-size: 22px; }
-:root[data-style='sakura'] .decks tr:not(.done):not(:has(.empty))::after { content: ""; grid-column: 1 / -1; height: 6px; margin-top: 2px; border-radius: 9px; background: linear-gradient(90deg, var(--pos-noun) 0 var(--p1), var(--accent) var(--p1) var(--p2), var(--ok) var(--p2) 100%); }
-:root[data-style='sakura'] .decks td.n { display: flex; gap: 4px; justify-content: center; align-items: baseline; font-size: 15px; font-weight: 700; }
 :root[data-style='sakura'] .study .card { border: none; border-radius: 30px; box-shadow: 0 14px 0 -6px #151a37; }
 :root[data-style='sakura'] .rate { background: var(--c); color: #10142b; border: none; }
 :root[data-style='sakura'] .rate small { color: #10142b; }
 
 /* ---------- Colorido ---------- */
-:root[data-style='colorido'] #studyMode button.on { background: var(--accent); color: #fff; box-shadow: 0 4px 0 #4b3cc4; }
 :root[data-style='colorido'] :is(#search button[type=submit], #toDeck, #ankiShow, #studyShow) { box-shadow: 0 4px 0 #4b3cc4; }
-:root[data-style='colorido'] .decks tr:not(:has(.empty)) { --deck: #5848d6; --edge: #3f31ab; background: var(--deck); border: none; box-shadow: 0 5px 0 var(--edge); margin-bottom: 4px; }
-:root[data-style='colorido'] .decks tr:nth-child(4n+2):not(:has(.empty)) { --deck: #007a61; --edge: #005a47; }
-:root[data-style='colorido'] .decks tr:nth-child(4n+3):not(:has(.empty)) { --deck: #c24d24; --edge: #963a19; }
-:root[data-style='colorido'] .decks tr:nth-child(4n+4):not(:has(.empty)) { --deck: #06718e; --edge: #045266; }
-:root[data-style='colorido'] .decks tr:not(:has(.empty)) :is(.deck-name, .total, td.n, .gear) { color: #fff; }
-:root[data-style='colorido'] .decks tr:not(:has(.empty)) td.n { padding: 6px 0; border-radius: 12px; background: rgba(255, 255, 255, .18); font-size: 18px; font-weight: 800; }
 :root[data-style='colorido'] .study .card { border: 2px solid var(--border); border-bottom-width: 6px; border-radius: 26px; }
 :root[data-style='colorido'] .rate { background: var(--c); color: #fff; border: none; box-shadow: 0 4px 0 color-mix(in srgb, var(--c) 70%, #000); }
 :root[data-style='colorido'] .rate small { color: #fff; }

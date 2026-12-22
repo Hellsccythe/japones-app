@@ -77,6 +77,16 @@ fn ranges(morphs: &[Morph]) -> Vec<Range<usize>> {
     out
 }
 
+/// Whether a text says something (a sentence) or only names something (a word
+/// or a compound): it ends like a sentence, or particles tie its words together.
+pub fn is_sentence(morphs: &[Morph]) -> bool {
+    if morphs.iter().any(|m| m.surface.contains(['。', '？', '！', '?', '!', '、'])) {
+        return true;
+    }
+    let ties = |m: &Morph| matches!(m.pos_detail.as_str(), "格助詞" | "係助詞" | "接続助詞" | "終助詞") || m.pos == "助動詞";
+    ranges(morphs).len() > 1 && morphs.iter().any(ties)
+}
+
 /// Cuts a sentence into phrases. `lookup` gives the dictionary meaning of a
 /// word and `kana` the reading of a text.
 pub fn phrases(
@@ -296,6 +306,18 @@ mod tests {
         assert_eq!(surfaces("静かな部屋で本を読んでください。"), ["静かな", "部屋で", "本を", "読んでください"]);
         assert_eq!(surfaces("3人の友達と東京へ行きました。"), ["3人の", "友達と", "東京へ", "行きました"]);
         assert!(cut("…。").is_empty() && cut("").is_empty());
+    }
+
+    #[test]
+    fn sentences_are_told_from_words_by_their_grammar() {
+        let a = jp_core::Analyzer::new().unwrap();
+        let is = |t: &str| is_sentence(&a.morphs(t).unwrap());
+        for t in ["猫が好きです", "平日はカフェでバイトをしています。", "お元気ですか？", "本を読む"] {
+            assert!(is(t), "{t}");
+        }
+        for t in ["全国", "食べます", "朝ご飯", "日本の文化", "懐中電灯", "静かな", ""] {
+            assert!(!is(t), "{t}");
+        }
     }
 
     #[test]
