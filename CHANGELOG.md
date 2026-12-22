@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.9]
+
 - **Corrigido: "O card mudou no Anki; essa resposta não foi contada"**. Quando um card que você estava aprendendo vencia enquanto outro estava na tela, o app descartava a sua resposta. Agora ela é gravada, e o app confere se o AnkiDroid gravou mesmo.
 - **Lista de decks nova**: o total de hoje com o botão **Estudar**, os decks com cards em destaque e os que estão em dia embaixo.
 - **Cards do deck**: nos três pontinhos do deck, veja todos os cards, busque, filtre (só frases, só palavras, criados neste app), adicione, edite, mova para outro deck com o progresso ou apague. Funciona nos decks deste app e nos do Anki/AnkiDroid.
