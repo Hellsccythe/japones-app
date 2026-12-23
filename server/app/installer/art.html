@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Drawn by make-art.py into installer/art/*.bmp; ?p= picks the picture. -->
+<style>
+* { box-sizing: border-box; margin: 0 }
+html, body { overflow: hidden; background: #f6f1e7 }
+body > :not(svg) { display: none; position: absolute; left: 0; top: 0 }
+.win { width: 535px; height: 385px; background: #f6f1e7; text-align: center }
+.waves { position: absolute; left: 0; bottom: 0 }
+.logo { width: 92px; height: 92px; margin-top: 26px }
+h1 { font: 600 27px "Noto Serif JP"; color: #2b2521; margin-top: 8px; line-height: 38px }
+.tag { font: 14.5px "Segoe UI"; color: #6b6057; margin-top: 3px }
+.go { width: 254px; height: 46px; border-radius: 6px; background: #b23327; color: #fff; font: 600 16px/44px "Segoe UI"; text-align: center }
+.word { width: 420px; height: 176px; text-align: center; color: #2b2521 }
+.word i { display: block; font: 13px/18px "Segoe UI"; color: #6b6057; margin-bottom: 14px }
+.word ruby { font: 600 50px/1.25 "Noto Serif JP"; display: inline-block; padding-top: 22px }
+.word ruby span { position: relative }
+.word ruby span[f]::before { content: attr(f); position: absolute; left: -30px; right: -30px; top: -13px; font: 15px/1 "Noto Serif JP"; color: #b23327; letter-spacing: 2px; text-align: center }
+.word b { display: block; font: 17px/24px "Segoe UI"; color: #5d5249; margin-top: 8px }
+.header { width: 300px; height: 114px; background: #f6f1e7 }
+.header img { position: absolute; right: 22px; top: 15px; width: 84px }
+</style>
+<svg width="0" height="0"><defs>
+  <pattern id="seigaiha" width="40" height="20" patternUnits="userSpaceOnUse">
+    <g fill="none" stroke="#ebd2c6" stroke-width="1.4"><circle cx="20" cy="20" r="19"/><circle cx="20" cy="20" r="13"/><circle cx="20" cy="20" r="7"/></g>
+  </pattern></defs></svg>
+<div class="win" id="home"><img class="logo" src="../icons/icon.png"><h1>Japonês App</h1><p class="tag">Aprenda japonês com frases de verdade</p>
+  <svg class="waves" width="535" height="40"><rect width="535" height="40" fill="url(#seigaiha)"/></svg></div>
+<div class="win" id="wait"><svg class="waves" width="535" height="40"><rect width="535" height="40" fill="url(#seigaiha)"/></svg></div>
+<div class="go" id="go-install">Instalar</div>
+<div class="go" id="go-update">Atualizar</div>
+<div class="go" id="go-again">Instalar de novo</div>
+<div class="go" id="go-older">Instalar mesmo assim</div>
+<div class="word" id="word-0"><i>Enquanto instala, uma palavra:</i><ruby><span f="はじ">始</span>まり</ruby><b>começo</b></div>
+<div class="word" id="word-1"><i>Enquanto instala, uma palavra:</i><ruby><span f="じゅん">準</span><span f="び">備</span></ruby><b>preparação</b></div>
+<div class="word" id="word-2"><i>Enquanto instala, uma palavra:</i><ruby><span f="たの">楽</span>しみ</ruby><b>algo que se espera com alegria</b></div>
+<div class="word" id="word-3"><i>Enquanto instala, uma palavra:</i><ruby><span f="いっ">一</span><span f="ぽ">歩</span></ruby><b>um passo</b></div>
+<div class="word" id="word-4"><i>Enquanto instala, uma palavra:</i><ruby><span f="こと">言</span><span f="ば">葉</span></ruby><b>palavra</b></div>
+<div class="word" id="word-5"><i>Enquanto instala, uma palavra:</i><ruby>もうすぐ</ruby><b>daqui a pouco</b></div>
+<div class="header" id="header"><img src="../icons/icon.png"></div>
+<script>document.getElementById(location.search.slice(3)).style.display = 'block'</script>

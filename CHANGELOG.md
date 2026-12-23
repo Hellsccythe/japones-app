@@ -5,6 +5,10 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.5.0]
+
+- **Instalador novo no Windows**: uma janela com a cara do app e um botão só. Enquanto instala, mostra uma palavra em japonês com a tradução, e o app abre no final. Sempre em português, também nas atualizações.
+
 ## [0.4.10]
 
 - **Botão Anterior na revisão** (ou a tecla Z): volta ao card que você acabou de responder, já com a resposta aberta, para trocar por exemplo de Bom para Difícil. A resposta antiga é desfeita. Nos decks do app e no Anki do PC dá para voltar vários cards; no AnkiDroid, só o último.
