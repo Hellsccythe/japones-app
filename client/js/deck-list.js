@@ -58,7 +58,7 @@ export function deckListHtml(decks, cover) {
 }
 
 /** What shows when a deck runs out: how it went and the next deck, if any. */
-export function endHtml({ deck, answered, next, cover }) {
+export function endHtml({ deck, answered, next, cover, canUndo = false }) {
   const title = escapeHtml(deck.name.split('::').pop());
   const soon = deck.learn;
   const text = soon
@@ -70,5 +70,5 @@ export function endHtml({ deck, answered, next, cover }) {
     ? `<div class="deck-row next">${cover(next)}<div class="deck-info"><small>Próximo deck</small>${deckNameHtml(next.name)}</div><span class="deck-due">${dueOf(next)}</span></div>
        <button type="button" data-next>Continuar</button><button type="button" class="link" data-stop>Parar por aqui</button>`
     : '<button type="button" data-stop>Voltar aos decks</button>';
-  return `<span class="end-mark">${icon('check', 36)}</span><h2>${title}${soon ? ': por agora é só' : ' em dia'}</h2><p>${text}</p>${more}`;
+  return `<span class="end-mark">${icon('check', 36)}</span><h2>${title}${soon ? ': por agora é só' : ' em dia'}</h2><p>${text}</p>${more}${canUndo ? `<button type="button" class="link" data-undo>${icon('undo', 16)} Mudar a última resposta</button>` : ''}`;
 }

@@ -10,7 +10,6 @@ export const texts = (android) =>
         hint: 'Quem guarda o progresso e sincroniza com o AnkiWeb é o AnkiDroid. Para levar um deck deste app para lá, salve o .apkg e abra no AnkiDroid.',
         syncing: 'Pedindo ao AnkiDroid para sincronizar…',
         synced: 'Pedi ao AnkiDroid para sincronizar.',
-        syncLater: (s) => `O AnkiDroid espera 2 minutos entre uma sincronização e outra; peço a ele sozinho daqui a ${s} s.`,
         syncFailed: 'Não pedi a sincronização (as revisões já estão salvas no AnkiDroid). ',
       }
     : {
@@ -78,6 +77,11 @@ export function frameDoc(css, html, { furigana = true } = {}) {
 <style>html{display:flex;min-height:100%}body{flex:1;min-width:0;margin:auto 0;padding:16px;text-align:center;background:#fff;color:#000;overflow-wrap:anywhere}${css}${furigana ? '' : ' rt,rp{display:none!important}'}</style>
 </head><body class="card">${body}</body></html>`;
 }
+
+const AUDIO_TYPES = { mp3: 'mpeg', ogg: 'ogg', oga: 'ogg', opus: 'ogg', m4a: 'mp4', mp4: 'mp4', aac: 'aac', flac: 'flac', webm: 'webm' };
+
+/** The MIME type of a sound file of Anki, by its extension. */
+export const audioType = (file) => `audio/${AUDIO_TYPES[file.split('.').pop().toLowerCase()] ?? 'wav'}`;
 
 /** Wraps an async `fn` so calls made while it is running are ignored. */
 export function oneAtATime(fn) {

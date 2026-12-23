@@ -5,6 +5,7 @@ import { $, invoke, dialog, toast, busy, play, stopAudio } from './api.js';
 import { tokensHtml } from './render.js';
 import { deckListHtml, endHtml, hasSubs, nextDeck } from './deck-list.js';
 import { openMenu } from './deck-menu.js';
+import { oneAtATime } from './anki-view.js';
 import { openDeckCards } from './deck-cards.js';
 import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
@@ -16,6 +17,7 @@ let studyDeck = null;
 let studyCard = null;
 let shownAt = 0;
 let answered = 0; // in this session
+let undoable = []; // cards answered in this session, latest last
 let studyTotal = 0; // the most cards this session had
 
 /** Seconds → "<1min", "10min", "3h", "4d", "2 meses", "1,5 ano". */
@@ -72,6 +74,7 @@ function startStudy(deck) {
   studyDeck = deck;
   studyTotal = 0;
   answered = 0;
+  undoable = [];
   $('#studyProgress').innerHTML = '';
   $('#studyDeck').textContent = deck.name;
   $('#deckView').classList.add('hidden');
@@ -109,15 +112,37 @@ async function renderEnd() {
   [decks] = await Promise.all([invoke('decks'), loadCovers()]);
   const deck = decks.find((d) => d.id === mine?.id);
   if (!deck || studyDeck !== mine) return;
-  $('#studyDone').innerHTML = endHtml({ deck: forList(deck), answered, next: nextDeck(decks.map(forList), deck.name), cover });
+  $('#studyDone').innerHTML = endHtml({ deck: forList(deck), answered, next: nextDeck(decks.map(forList), deck.name), cover, canUndo: undoable.length > 0 });
 }
 
 async function nextCard() {
   try {
-    studyCard = await invoke('next_card', { deckId: studyDeck.id });
+    showCard(await invoke('next_card', { deckId: studyDeck.id }));
   } catch (e) {
-    return toast(String(e), true);
+    toast(String(e), true);
   }
+}
+
+/** Back to the card answered last, its answer already showing, to answer it again. */
+const goBack = oneAtATime(async () => {
+  const cardId = undoable.at(-1);
+  if (!cardId || !studyDeck) return;
+  try {
+    const card = await invoke('undo_answer', { cardId });
+    undoable.pop();
+    if (!card) return toast('Esse card não existe mais.', true);
+    answered--;
+    stopAudio();
+    showCard(card);
+    showAnswer({ quiet: true });
+  } catch (e) {
+    toast(String(e), true);
+  }
+});
+
+function showCard(card) {
+  studyCard = card;
+  $('#studyBack').disabled = !undoable.length;
   const done = !studyCard;
   $('#card').classList.toggle('hidden', done);
   $('#showRow').classList.toggle('hidden', done);
@@ -136,12 +161,12 @@ async function nextCard() {
   shownAt = performance.now();
 }
 
-function showAnswer() {
+function showAnswer({ quiet = false } = {}) {
   if (!studyCard) return;
   $('#cardBack').classList.remove('hidden');
   $('#showRow').classList.add('hidden');
   $('#rateRow').classList.remove('hidden');
-  if ($('#autoPlay').checked) $('#cardPlay').click();
+  if (!quiet && $('#autoPlay').checked) $('#cardPlay').click();
 }
 
 async function rate(r) {
@@ -153,6 +178,7 @@ async function rate(r) {
   try {
     await invoke('answer_card', { cardId, rating: r, tookMs });
     answered++;
+    undoable.push(cardId);
   } catch (e) {
     toast(String(e), true);
   }
@@ -196,7 +222,8 @@ export function init() {
     }
   });
   $('#studyDone').addEventListener('click', (e) => {
-    if (e.target.closest('[data-stop]')) leaveStudy();
+    if (e.target.closest('[data-undo]')) goBack();
+    else if (e.target.closest('[data-stop]')) leaveStudy();
     else if (e.target.closest('[data-next]')) startStudy(byId(nextDeck(decks.map(forList), studyDeck.name).id));
   });
   $('#deckNew').addEventListener('click', () => openMenu('Decks deste app', [
@@ -268,7 +295,8 @@ export function init() {
   );
 
   $('#leaveStudy').addEventListener('click', leaveStudy);
-  $('#showAnswer').addEventListener('click', showAnswer);
+  $('#showAnswer').addEventListener('click', () => showAnswer());
+  $('#studyBack').addEventListener('click', goBack);
   $('#studyAdd').addEventListener('click', () => studyDeck && openAddCards(studyDeck.name, 'app', refreshStudy));
   // The whole card answers a tap, not just the text (easier while listening).
   $('#card').addEventListener('click', (e) => {
@@ -297,6 +325,7 @@ export function init() {
       else rate(3);
     } else if (['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key));
     else if (e.key === 'r' || e.key === 'R') $('#cardPlay').click();
+    else if (e.key === 'z' || e.key === 'Z') goBack();
     else if (e.key === 'Escape') leaveStudy();
   });
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plain, ankiRow, appRow, filterRows, editable } from './card-rows.js';
+import { plain, speechOf, ankiRow, appRow, filterRows, editable } from './card-rows.js';
 
 const f = (name, value) => ({ name, value });
 
@@ -9,6 +9,12 @@ test('a field reads as plain text', () => {
   assert.equal(plain(' 保存[ほぞん] 期間[きかん]の'), '保存期間の');
   assert.equal(plain('<ruby>足<rt>あし</rt></ruby> &lt;1&gt;'), '足 <1>');
   assert.equal(plain('食べる [verbo]'), '食べる [verbo]');
+});
+
+test('the voice says the Japanese line of a card, not the translation', () => {
+  assert.equal(speechOf('終電<hr id=answer>último trem do dia<br><br>しゅうでん'), '終電');
+  assert.equal(speechOf('<style>.a{}</style><div class="x">último trem</div><div><ruby>終電<rt>しゅうでん</rt></ruby></div>'), '終電');
+  assert.equal(speechOf('só português [sound:a.mp3]'), '');
 });
 
 test('the Japanese side comes first, whatever the note type', () => {

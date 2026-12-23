@@ -26,7 +26,7 @@ pub enum AnkiContent {
         audio_file: Option<String>,
     },
     /// Any other note type: Anki's own rendering of both sides.
-    Other { question: String, answer: String, css: String },
+    Other { question: String, answer: String, css: String, audio_file: Option<String> },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -44,13 +44,15 @@ pub struct AnkiAnswer {
     pub next: Option<AnkiCardView>,
     /// Why the next card could not be loaded, after a counted answer.
     pub next_error: Option<String>,
+    /// Whether this answer can still be taken back.
+    pub can_undo: bool,
 }
 
 /// A counted answer stays counted even if loading what comes next fails.
 pub fn after_answer(counted: bool, next: Result<Option<AnkiCardView>>) -> Result<AnkiAnswer> {
     match next {
-        Ok(next) => Ok(AnkiAnswer { counted, next, next_error: None }),
-        Err(e) if counted => Ok(AnkiAnswer { counted, next: None, next_error: Some(crate::error_text(&e)) }),
+        Ok(next) => Ok(AnkiAnswer { counted, next, next_error: None, can_undo: false }),
+        Err(e) if counted => Ok(AnkiAnswer { counted, next: None, next_error: Some(crate::error_text(&e)), can_undo: false }),
         Err(e) => Err(e),
     }
 }
@@ -76,7 +78,8 @@ pub fn view_of(analyzer: &Analyzer, card: CurrentCard) -> Result<AnkiCardView> {
             sentence,
         }
     } else {
-        AnkiContent::Other { question: card.question, answer: card.answer, css: card.css }
+        let audio_file = card.fields.values().find_map(|f| sound_file(f));
+        AnkiContent::Other { question: card.question, answer: card.answer, css: card.css, audio_file }
     };
     Ok(AnkiCardView { card_id: card.card_id, buttons, content })
 }
@@ -176,7 +179,7 @@ mod tests {
         let analyzer = Analyzer::new().unwrap();
         let view = view_of(&analyzer, card("Basic", &[("Front", "犬"), ("Back", "cachorro")])).unwrap();
         match view.content {
-            AnkiContent::Other { question, answer, css } => {
+            AnkiContent::Other { question, answer, css, .. } => {
                 assert_eq!((question.as_str(), answer.as_str(), css.as_str()), ("<b>frente</b>", "verso", ".card{}"));
             }
             other => panic!("{other:?}"),

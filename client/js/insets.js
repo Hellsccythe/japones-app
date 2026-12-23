@@ -5,8 +5,9 @@
 
 const SIDES = ['top', 'right', 'bottom', 'left'];
 
-/** `{"top":48,...}` (CSS px) → `{'--sa-top': '48px', ...}`; bad values are left out. */
-export function insetVars(json) {
+/** `{"top":48,...}` (CSS px at 100%) → `{'--sa-top': '48px', ...}`; bad values are left out.
+ *  With the app zoomed each CSS px is bigger, so fewer cover the same bar. */
+export function insetVars(json, zoom = 1) {
   let insets;
   try {
     insets = JSON.parse(json);
@@ -16,13 +17,23 @@ export function insetVars(json) {
   const vars = {};
   for (const side of SIDES) {
     const v = insets?.[side];
-    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) vars[`--sa-${side}`] = `${v}px`;
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) vars[`--sa-${side}`] = `${v / zoom}px`;
   }
   return vars;
 }
 
+let last = '{}';
+let zoom = 1;
+
+/** The app's zoom changed (zoom.js). */
+export function setInsetZoom(level) {
+  zoom = level;
+  apply(last);
+}
+
 function apply(json) {
-  for (const [name, value] of Object.entries(insetVars(json))) document.documentElement.style.setProperty(name, value);
+  last = json;
+  for (const [name, value] of Object.entries(insetVars(json, zoom))) document.documentElement.style.setProperty(name, value);
 }
 
 /** Wires the Android bridge; does nothing on other platforms. */

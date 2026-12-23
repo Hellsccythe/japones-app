@@ -25,6 +25,19 @@ struct Furigana {
     tokens: Vec<Token>,
 }
 
+/// The page background of each style, as in client/themes.css and style.css.
+#[cfg(desktop)]
+fn background(style: &str, dark: bool) -> (u8, u8, u8) {
+    match (style, dark) {
+        ("violeta", _) => (0x0e, 0x0e, 0x11),
+        ("washi", _) => (0xf6, 0xf1, 0xe7),
+        ("sakura", _) => (0x10, 0x14, 0x2b),
+        ("colorido", _) => (0xff, 0xff, 0xff),
+        (_, true) => (0x11, 0x12, 0x14),
+        (_, false) => (0xf7, 0xf6, 0xf3),
+    }
+}
+
 /// "Sair" in the exit question (Android's back button): closes the app's activity.
 #[tauri::command]
 fn exit_app(app: tauri::AppHandle) {
@@ -241,6 +254,16 @@ async fn anki_review_current(app: tauri::AppHandle, engine: State<'_, Engine>) -
 #[tauri::command]
 async fn anki_review_answer(app: tauri::AppHandle, engine: State<'_, Engine>, card_id: i64, ease: u8) -> CmdResult<engine::AnkiAnswer> {
     with_cards!(app, engine, from => engine.anki_review_answer(from, card_id, ease).await)
+}
+
+#[tauri::command]
+async fn anki_review_undo(app: tauri::AppHandle, engine: State<'_, Engine>, deck: String, card_id: i64) -> CmdResult<Option<engine::AnkiCardView>> {
+    with_cards!(app, engine, from => engine.anki_review_undo(from, &deck, card_id).await)
+}
+
+#[tauri::command]
+async fn anki_review_flush(app: tauri::AppHandle, engine: State<'_, Engine>) -> CmdResult<()> {
+    with_cards!(app, engine, from => engine.anki_review_flush(from).await)
 }
 
 #[tauri::command]
@@ -517,6 +540,11 @@ fn answer_card(engine: State<'_, Engine>, card_id: i64, rating: u8, took_ms: i64
 }
 
 #[tauri::command]
+fn undo_answer(engine: State<'_, Engine>, card_id: i64) -> CmdResult<Option<StudyView>> {
+    engine.undo_answer(card_id).map_err(err)
+}
+
+#[tauri::command]
 async fn backup_study(app: tauri::AppHandle, engine: State<'_, Engine>, path: FilePath) -> CmdResult<()> {
     output(&app, &path, |p| async move { engine.backup_study(&p).map_err(err) }).await
 }
@@ -558,7 +586,15 @@ pub fn run() {
             let data_dir = std::env::var_os("JAPONES_APP_DATA")
                 .map(PathBuf::from)
                 .unwrap_or(app.path().app_data_dir()?);
-            app.manage(Engine::open(&data_dir)?);
+            let engine = Engine::open(&data_dir)?;
+            // What shows until the page draws (the page does its part in first-paint.js).
+            #[cfg(desktop)]
+            if let Some(window) = app.get_webview_window("main") {
+                let s = engine.settings();
+                let dark = s.theme == "dark" || (s.theme != "light" && window.theme().is_ok_and(|t| t == tauri::Theme::Dark));
+                let _ = window.set_background_color(Some(background(&s.ui_style, dark).into()));
+            }
+            app.manage(engine);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -584,6 +620,8 @@ pub fn run() {
             anki_review_start,
             anki_review_current,
             anki_review_answer,
+            anki_review_undo,
+            anki_review_flush,
             anki_media,
             anki_sync,
             anki_permission,
@@ -624,6 +662,7 @@ pub fn run() {
             add_to_deck,
             next_card,
             answer_card,
+            undo_answer,
             backup_study,
             restore_study,
             import_apkg,

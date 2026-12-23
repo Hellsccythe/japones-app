@@ -57,11 +57,23 @@ pub trait Reviewer {
     /// `None` when there is nothing left to review.
     async fn current_card(&self) -> Result<Option<CurrentCard>>;
     async fn answer(&self, card_id: i64, ease: u8) -> Result<Answered>;
+    /// Whether the last answer can still be taken back.
+    async fn can_undo(&self) -> bool;
+    /// Takes back the last answer, given to `card_id` of `deck`, which becomes
+    /// the current card again. `false` when it's too late.
+    async fn undo(&self, deck: &str, card_id: i64) -> Result<bool>;
+    /// Records an answer still held back so it could be undone.
+    async fn flush(&self) -> Result<()>;
     async fn media(&self, filename: &str) -> Result<Option<Vec<u8>>>;
     async fn sync(&self) -> Result<()>;
 }
 
 impl AnkiConnect {
+    async fn times_reviewed(&self, card_id: i64) -> Result<i64> {
+        let info = self.quick("cardsInfo", json!({"cards": [card_id]})).await?;
+        info[0]["reps"].as_i64().ok_or_else(|| Error::Connect("o card não existe mais no Anki".into()))
+    }
+
     /// The card Anki is showing; `None` when there is nothing left to review.
     async fn shown_card(&self) -> Result<Option<CurrentCard>> {
         let card = match self.quick("guiCurrentCard", json!({})).await {
@@ -156,6 +168,31 @@ impl Reviewer for AnkiConnect {
         }
     }
 
+    async fn can_undo(&self) -> bool {
+        true
+    }
+
+    /// Anki's own undo. It works in the background and says nothing, so the
+    /// card's review count tells when it's done. Anki only redraws its review
+    /// when its window has the focus, so the deck is opened again.
+    async fn undo(&self, deck: &str, card_id: i64) -> Result<bool> {
+        let before = self.times_reviewed(card_id).await?;
+        self.quick("guiUndo", json!({})).await?;
+        for _ in 0..30 {
+            if self.times_reviewed(card_id).await? < before {
+                self.start_review(deck).await?;
+                return Ok(true);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        Err(Error::Connect("o Anki não desfez a resposta".into()))
+    }
+
+    /// Anki records every answer at once.
+    async fn flush(&self) -> Result<()> {
+        Ok(())
+    }
+
     /// A file of the collection's media folder.
     async fn media(&self, filename: &str) -> Result<Option<Vec<u8>>> {
         let data = self.quick("retrieveMediaFile", json!({"filename": filename})).await?;
@@ -176,6 +213,8 @@ impl Reviewer for AnkiConnect {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Arc, Mutex};
+
     use serde_json::{json, Value};
 
     use super::*;
@@ -207,6 +246,25 @@ mod tests {
             "multi" => fixture("multi_answer"),
             _ => ok(json!(true)),
         }
+    }
+
+    #[tokio::test]
+    async fn undo_waits_until_it_is_done_then_reopens_the_deck() {
+        // Still 5 reviews on the first look after the undo.
+        let looks = Arc::new(Mutex::new(0));
+        let count = looks.clone();
+        let (client, seen) = fake(move |r| match r["action"].as_str().unwrap() {
+            "cardsInfo" => {
+                *count.lock().unwrap() += 1;
+                ok(json!([{"reps": if *count.lock().unwrap() < 3 { 5 } else { 4 }}]))
+            }
+            "version" => ok(json!(6)),
+            _ => reviewing(r),
+        })
+        .await;
+        assert!(client.undo("Deck", CARD).await.unwrap());
+        let actions: Vec<String> = seen.lock().unwrap().iter().map(|r| r["action"].as_str().unwrap().into()).collect();
+        assert_eq!(actions, ["cardsInfo", "guiUndo", "cardsInfo", "cardsInfo", "version", "guiDeckReview"]);
     }
 
     #[tokio::test]

@@ -166,6 +166,16 @@ pub struct ExportedNote {
 
 pub struct Srs {
     conn: Connection,
+    /// How each card answered since the app opened was before, latest last.
+    answered: Vec<Before>,
+}
+
+/// A card as it was before an answer, to take the answer back.
+struct Before {
+    card_id: i64,
+    review_id: i64,
+    sched: Sched,
+    reps: i64,
 }
 
 fn now_secs() -> i64 {
@@ -191,7 +201,7 @@ impl Srs {
         let conn = Connection::open(path)?;
         conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
-        Ok(Self { conn })
+        Ok(Self { conn, answered: Vec::new() })
     }
 
     // ---- decks ----
@@ -501,6 +511,7 @@ impl Srs {
         let now_ms = chrono::Utc::now().timestamp_millis();
         let now = now_ms / 1000;
         let before = self.sched(card_id)?;
+        let reps: i64 = self.conn.query_row("SELECT reps FROM cards WHERE id = ?1", [card_id], |r| r.get(0))?;
         let after = schedule::answer(&before, rating, now, DESIRED_RETENTION)?;
         let (stability, difficulty) = after.memory.map_or((None, None), |m| (Some(m.stability), Some(m.difficulty)));
 
@@ -512,11 +523,12 @@ impl Srs {
         )?;
         // Two answers in the same millisecond still get distinct ids.
         let last: i64 = tx.query_row("SELECT coalesce(max(id), 0) FROM revlog", [], |r| r.get(0))?;
+        let review_id = now_ms.max(last + 1);
         tx.execute(
             "INSERT INTO revlog (id, card_id, rating, state_before, interval_secs, stability, difficulty, took_ms)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
-                now_ms.max(last + 1),
+                review_id,
                 card_id,
                 rating as i64,
                 before.state.to_i64(),
@@ -527,7 +539,28 @@ impl Srs {
             ],
         )?;
         tx.commit()?;
+        self.answered.push(Before { card_id, review_id, sched: before, reps });
         Ok(())
+    }
+
+    /// Takes back the last answer, if it was given to `card_id`: the card is due
+    /// again as it was and the review leaves the history. `None` when there is
+    /// nothing to take back.
+    pub fn undo_answer(&mut self, card_id: i64) -> Result<Option<StudyCard>> {
+        let Some(b) = self.answered.pop_if(|b| b.card_id == card_id) else { return Ok(None) };
+        let (stability, difficulty) = b.sched.memory.map_or((None, None), |m| (Some(m.stability), Some(m.difficulty)));
+        let tx = self.conn.transaction()?;
+        let changed = tx.execute(
+            "UPDATE cards SET state = ?2, due = ?3, stability = ?4, difficulty = ?5, last_review = ?6, reps = ?7, lapses = ?8 WHERE id = ?1",
+            params![card_id, b.sched.state.to_i64(), b.sched.due, stability, difficulty, b.sched.last_review, b.reps, b.sched.lapses],
+        )?;
+        tx.execute("DELETE FROM revlog WHERE id = ?1", [b.review_id])?;
+        tx.commit()?;
+        // Deleted since then: there is no card to go back to.
+        if changed == 0 {
+            return Ok(None);
+        }
+        self.study_card(card_id, now_secs()).map(Some)
     }
 
     // ---- backup ----
@@ -549,6 +582,7 @@ impl Srs {
         }
         drop(check);
         self.conn.restore(rusqlite::DatabaseName::Main, path, None::<fn(rusqlite::backup::Progress)>)?;
+        self.answered.clear();
         // A backup from an older version lacks the newer tables.
         self.conn.execute_batch(SCHEMA)?;
         Ok(())
@@ -563,6 +597,38 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("srs-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         (Srs::open(&dir.join("study.db")).unwrap(), dir)
+    }
+
+    #[test]
+    fn answers_are_taken_back_from_the_last_one() {
+        let (mut srs, dir) = temp_srs("undo");
+        let deck = srs.deck_id("D").unwrap();
+        srs.add_notes(deck, &[note("一。"), note("二。")]).unwrap();
+        let first = srs.next_card(deck).unwrap().unwrap();
+        srs.answer(first.card_id, Rating::Good, 1000).unwrap();
+        let before = srs.sched(first.card_id).unwrap().due;
+        srs.answer(first.card_id, Rating::Easy, 1000).unwrap();
+        let second = srs.next_card(deck).unwrap().unwrap();
+        srs.answer(second.card_id, Rating::Easy, 1000).unwrap();
+
+        assert!(srs.undo_answer(first.card_id).unwrap().is_none(), "only the last answer comes back");
+        assert_eq!(srs.undo_answer(second.card_id).unwrap().unwrap().note.sentence, "二。");
+        assert_eq!(srs.next_card(deck).unwrap().unwrap().card_id, second.card_id, "new again, inside the daily limit");
+        srs.undo_answer(first.card_id).unwrap().unwrap();
+        assert_eq!(srs.sched(first.card_id).unwrap().due, before);
+        srs.undo_answer(first.card_id).unwrap().unwrap();
+        assert!(srs.undo_answer(first.card_id).unwrap().is_none());
+        assert_eq!(srs.counts(deck).unwrap().new, 2);
+        let all = srs.export(deck).unwrap();
+        assert!(all.iter().all(|n| n.reps == 0 && n.reviews.is_empty()));
+
+        // A card deleted in between has nothing to go back to.
+        srs.answer(first.card_id, Rating::Good, 1000).unwrap();
+        let ids: Vec<i64> = srs.deck_notes(deck).unwrap().iter().map(|n| n.id).collect();
+        srs.delete_notes(&ids).unwrap();
+        assert!(srs.undo_answer(first.card_id).unwrap().is_none());
+        drop(srs);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

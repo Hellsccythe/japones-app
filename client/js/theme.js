@@ -5,6 +5,9 @@ export function resolveTheme(setting, prefersDark) {
   return prefersDark ? 'dark' : 'light';
 }
 
+/** "#fff" → "#ffffff": Android only reads the long form. */
+export const longHex = (c) => c.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+
 let media;
 let current = 'system';
 
@@ -15,7 +18,9 @@ export function applyTheme(setting) {
   media.onchange = () => current === 'system' && applyTheme('system');
   const theme = resolveTheme(setting, media.matches);
   document.documentElement.dataset.theme = theme;
-  window.AndroidInsets?.setLight?.(theme === 'light'); // Android's status bar icons
+  // Android's status bar icons, and what it shows before the page loads next time.
+  window.AndroidInsets?.setLight?.(theme === 'light');
+  window.AndroidInsets?.setBackground?.(longHex(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()));
 }
 
 /** The theme actually shown ("light" or "dark"). */

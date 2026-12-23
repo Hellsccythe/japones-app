@@ -878,7 +878,23 @@ impl Engine {
 
     pub async fn anki_review_answer(&self, from: &impl Reviewer, card_id: i64, ease: u8) -> Result<AnkiAnswer> {
         let counted = matches!(from.answer(card_id, ease).await?, anki::review::Answered::Counted);
-        anki_study::after_answer(counted, self.anki_review_current(from).await)
+        let next = self.anki_review_current(from).await;
+        let done = anki_study::after_answer(counted, next)?;
+        // Asked last: loading the next card may have sent an answer held back until then.
+        Ok(AnkiAnswer { can_undo: from.can_undo().await, ..done })
+    }
+
+    /// Takes back the last answer and shows its card again; `None` when it's too late.
+    pub async fn anki_review_undo(&self, from: &impl Reviewer, deck: &str, card_id: i64) -> Result<Option<AnkiCardView>> {
+        if !from.undo(deck, card_id).await? {
+            return Ok(None);
+        }
+        self.anki_review_current(from).await
+    }
+
+    /// Records an answer held back so it could be undone.
+    pub async fn anki_review_flush(&self, from: &impl Reviewer) -> Result<()> {
+        Ok(from.flush().await?)
     }
 
     pub async fn anki_media(&self, from: &impl Reviewer, filename: &str) -> Result<Option<Vec<u8>>> {
@@ -978,14 +994,21 @@ impl Engine {
 
     pub fn next_card(&self, deck_id: i64) -> Result<Option<StudyView>> {
         let card = self.srs.lock().unwrap().next_card(deck_id)?;
-        card.map(|card| {
-            Ok(StudyView {
-                furigana_html: self.analyzer.to_html(&card.note.sentence)?,
-                tokens: self.analyzer.analyze(&card.note.sentence)?,
-                card,
-            })
+        card.map(|card| self.study_view(card)).transpose()
+    }
+
+    /// Takes back the last answer, given to `card_id`, and returns that card.
+    pub fn undo_answer(&self, card_id: i64) -> Result<Option<StudyView>> {
+        let card = self.srs.lock().unwrap().undo_answer(card_id)?;
+        card.map(|card| self.study_view(card)).transpose()
+    }
+
+    fn study_view(&self, card: srs::StudyCard) -> Result<StudyView> {
+        Ok(StudyView {
+            furigana_html: self.analyzer.to_html(&card.note.sentence)?,
+            tokens: self.analyzer.analyze(&card.note.sentence)?,
+            card,
         })
-        .transpose()
     }
 
     pub fn answer_card(&self, card_id: i64, rating: u8, took_ms: i64) -> Result<()> {

@@ -34,5 +34,7 @@ test('names are escaped', () => {
 test('the end of a deck offers the next one, or tells what still comes back today', () => {
   assert.match(text(endHtml({ deck: d('Escrita'), answered: 68, next: decks[3], cover })), /^Escrita em dia Você respondeu 68 cards\. Próximo deck Claude 5 Continuar Parar por aqui$/);
   assert.match(text(endHtml({ deck: d('Escrita', 0, 2), answered: 9, next: null, cover })), /por agora é só 2 cards que você está aprendendo voltam em alguns minutos\. Voltar aos decks$/);
+  assert.match(endHtml({ deck: d('Escrita'), answered: 1, next: null, cover, canUndo: true }), /data-undo/);
+  assert.doesNotMatch(endHtml({ deck: d('Escrita'), answered: 1, next: null, cover }), /data-undo/);
   assert.match(text(endHtml({ deck: d('Escrita'), answered: 0, next: null, cover })), /Nada para revisar/);
 });

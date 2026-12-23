@@ -26,12 +26,47 @@ struct Shown {
     card: i64,
     since: Instant,
     reps: Option<i64>,
+    kind: Option<Kind>,
+}
+
+/// Which of the deck's counts a card is in.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    New,
+    Learn,
+    Review,
+}
+
+/// An answer not sent yet. AnkiDroid's provider has no undo, so the last answer
+/// is held back until the next one, the end of the review or the app being left.
+struct Waiting {
+    shown: Shown,
+    ease: u8,
+    took: u64,
+    /// The card's row of the schedule, to show it again.
+    turn: Value,
+}
+
+impl Waiting {
+    /// Whether this answer brings the card back today, by the interval on the button.
+    fn learns(&self) -> bool {
+        let intervals: Vec<String> = serde_json::from_str(text(&self.turn, "next_review_times")).unwrap_or_default();
+        let label = intervals.get(self.ease as usize - 1).cloned().unwrap_or_default();
+        // "10m", "<10min", "2h" are today; "4d", "1mo" and "1mês" are not.
+        let unit: String = label.chars().filter(|c| c.is_alphabetic()).collect::<String>().to_lowercase();
+        self.ease == 1 || unit.starts_with('h') || (unit.starts_with('m') && !["mo", "me", "mê"].iter().any(|m| unit.starts_with(m)))
+    }
 }
 
 #[derive(Default)]
 struct State {
     deck: Option<i64>,
     shown: Option<Shown>,
+    /// The schedule row of the card on screen.
+    turn: Option<Value>,
+    waiting: Option<Waiting>,
+    /// A card whose answer was taken back: it goes on screen before the queue.
+    back: Option<Value>,
 }
 
 pub struct AnkiDroid<B: Bridge> {
@@ -216,17 +251,70 @@ impl<B: Bridge> AnkiDroid<B> {
         rows.into_iter().next().ok_or_else(|| Error::Droid("o card sumiu".into()))
     }
 
-    /// The scheduled card of `deck`, if any is left.
-    async fn turn(&self, deck: Option<i64>) -> Result<Option<Value>> {
-        let Some(deck) = deck else { return Ok(None) };
-        let rows = self.query("schedule", Some("limit=?, deckID=?"), &["1".into(), deck.to_string()]).await?;
-        Ok(rows.into_iter().next())
+    /// The next card of the deck, if any is left.
+    async fn turn(&self, state: &mut State) -> Result<Option<Value>> {
+        if let Some(row) = state.back.take() {
+            return Ok(Some(row));
+        }
+        let Some(deck) = state.deck else { return Ok(None) };
+        // AnkiDroid still has the card of a held answer in the queue, and its
+        // siblings, which the answer may put off to tomorrow: look past them.
+        let limit = if state.waiting.is_some() { 5 } else { 1 };
+        let queue = async || self.query("schedule", Some("limit=?, deckID=?"), &[limit.to_string(), deck.to_string()]).await;
+        let held = state.waiting.as_ref().map(|w| (w.shown.card / 1000).to_string());
+        if let Some(row) = queue().await?.into_iter().find(|r| held.as_deref() != Some(text(r, "note_id"))) {
+            return Ok(Some(row));
+        }
+        if held.is_none() {
+            return Ok(None);
+        }
+        // Nothing else to show: only AnkiDroid knows what comes after this answer.
+        self.send_waiting(state).await?;
+        Ok(queue().await?.into_iter().next())
+    }
+
+    /// Sends the held answer, if any.
+    async fn send_waiting(&self, state: &mut State) -> Result<Answered> {
+        let Some(&Waiting { shown, ease, took, .. }) = state.waiting.as_ref() else { return Ok(Answered::Counted) };
+        let (note_id, ord) = (shown.card / 1000, shown.card % 1000);
+        if let Some(before) = shown.reps {
+            // Answered in AnkiDroid itself since it was shown here.
+            if self.reps(note_id, ord).await?.is_some_and(|now| now != before) {
+                state.waiting = None;
+                return Ok(Answered::CardChanged);
+            }
+        }
+        // From here on it may have been recorded: never sent twice.
+        state.waiting = None;
+        let done = self.call("answer", json!({"noteId": note_id, "ord": ord, "ease": ease, "tookMs": took})).await?;
+        // The provider says "updated" even when its scheduler refused the answer;
+        // a recorded one always adds a review to the card.
+        let recorded = match shown.reps {
+            Some(before) => self.reps(note_id, ord).await?.is_none_or(|now| now != before),
+            None => true,
+        };
+        if done["updated"].as_u64().unwrap_or(0) == 0 || !recorded {
+            return Err(Error::Droid("não gravou a resposta".into()));
+        }
+        Ok(Answered::Counted)
+    }
+
+    /// Which count the card is in; `None` where AnkiDroid doesn't say.
+    async fn kind(&self, note: i64, ord: i64) -> Option<Kind> {
+        let args = json!({"path": format!("notes/{note}/cards/{ord}"), "selection": null, "args": [], "projection": ["type"]});
+        match self.call("query", args).await.ok()?["rows"][0]["type"].as_str()? {
+            "0" => Some(Kind::New),
+            "2" => Some(Kind::Review),
+            "1" | "3" => Some(Kind::Learn),
+            _ => None,
+        }
     }
 }
 
 impl<B: Bridge> Reviewer for AnkiDroid<B> {
     async fn review_decks(&self) -> Result<Vec<DeckStats>> {
         self.check_access().await?;
+        let state = self.state.lock().await;
         let mut decks: Vec<DeckStats> = self
             .query("decks", None, &[])
             .await?
@@ -245,6 +333,18 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
                 }
             })
             .collect();
+        // AnkiDroid doesn't know the held answer yet, but the person already gave it.
+        let held = state.waiting.as_ref().and_then(|w| Some((w.shown.kind?, w.learns())));
+        let deck = decks.iter_mut().find(|d| Some(d.id) == state.deck);
+        if let (Some((kind, learns)), Some(d)) = (held, deck) {
+            let count = match kind {
+                Kind::New => &mut d.new,
+                Kind::Learn => &mut d.learn,
+                Kind::Review => &mut d.review,
+            };
+            *count = count.saturating_sub(1);
+            d.learn += u32::from(learns);
+        }
         decks.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(decks)
     }
@@ -255,13 +355,15 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
             .iter()
             .find(|row| text(row, "deck_name") == deck)
             .ok_or_else(|| Error::Droid(format!("não encontrei o deck {deck}")))?;
-        self.state.lock().await.deck = Some(number(row, "deck_id")?);
+        let mut state = self.state.lock().await;
+        self.send_waiting(&mut state).await?;
+        *state = State { deck: Some(number(row, "deck_id")?), ..State::default() };
         Ok(())
     }
 
     async fn current_card(&self) -> Result<Option<CurrentCard>> {
         let mut state = self.state.lock().await;
-        let Some(turn) = self.turn(state.deck).await? else { return Ok(None) };
+        let Some(turn) = self.turn(&mut state).await? else { return Ok(None) };
         let (note_id, ord) = (number(&turn, "note_id")?, number(&turn, "ord")?);
         let note = self.first(&format!("notes/{note_id}")).await?;
         let model = self.first(&format!("models/{}", number(&note, "mid")?)).await?;
@@ -282,36 +384,24 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
             css: text(&model, "css").into(),
         };
         let reps = self.reps(note_id, ord).await?;
-        state.shown = Some(Shown { card: card.card_id, since: Instant::now(), reps });
+        let kind = self.kind(note_id, ord).await;
+        state.shown = Some(Shown { card: card.card_id, since: Instant::now(), reps, kind });
+        state.turn = Some(turn);
         Ok(Some(card))
     }
 
+    /// Holds the answer (see [`Waiting`]) and sends the one before it. What
+    /// counts is the card on screen, not the next one in AnkiDroid's queue: a
+    /// learning card that comes due meanwhile takes the front of it.
     async fn answer(&self, id: i64, ease: u8) -> Result<Answered> {
-        // Held until the answer is sent: AnkiDroid would record it twice.
         let mut state = self.state.lock().await;
-        // What counts is the card on screen, not the next one in AnkiDroid's queue:
-        // a learning card that comes due meanwhile takes the front of it.
-        let Some(shown) = state.shown.filter(|s| s.card == id) else { return Ok(Answered::CardChanged) };
-        let (note_id, ord) = (id / 1000, id % 1000);
-        if let Some(before) = shown.reps {
-            // Answered in AnkiDroid itself since it was shown here.
-            if self.reps(note_id, ord).await?.is_some_and(|now| now != before) {
-                return Ok(Answered::CardChanged);
-            }
-        }
+        let Some(shown) = state.shown.take_if(|s| s.card == id) else { return Ok(Answered::CardChanged) };
         let took = shown.since.elapsed().as_millis() as u64;
-        let done = self.call("answer", json!({"noteId": note_id, "ord": ord, "ease": ease, "tookMs": took})).await?;
-        // The provider says "updated" even when its scheduler refused the answer;
-        // a recorded one always adds a review to the card.
-        let recorded = match shown.reps {
-            Some(before) => self.reps(note_id, ord).await?.is_none_or(|now| now != before),
-            None => true,
-        };
-        if done["updated"].as_u64().unwrap_or(0) == 0 || !recorded {
-            return Err(Error::Droid("não gravou a resposta".into()));
-        }
-        state.shown = None;
-        Ok(Answered::Counted)
+        let turn = state.turn.take().unwrap_or_default();
+        let before = self.send_waiting(&mut state).await;
+        // Held even if the one before failed: this one is still good.
+        state.waiting = Some(Waiting { shown, ease, took, turn });
+        before
     }
 
     /// AnkiDroid's provider only adds media, so the screen speaks the sentence.
@@ -319,9 +409,26 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
         Ok(None)
     }
 
+    async fn can_undo(&self) -> bool {
+        self.state.lock().await.waiting.is_some()
+    }
+
+    async fn undo(&self, _deck: &str, id: i64) -> Result<bool> {
+        let mut state = self.state.lock().await;
+        let Some(w) = state.waiting.take_if(|w| w.shown.card == id) else { return Ok(false) };
+        state.back = Some(w.turn);
+        Ok(true)
+    }
+
+    async fn flush(&self) -> Result<()> {
+        let mut state = self.state.lock().await;
+        self.send_waiting(&mut state).await.map(drop)
+    }
+
     /// Only asks, every time: AnkiDroid reports no result (and itself waits 2 minutes
     /// between syncs, telling the person in a notification).
     async fn sync(&self) -> Result<()> {
+        self.flush().await?;
         self.call("sync", json!({})).await?;
         Ok(())
     }
@@ -356,8 +463,10 @@ mod tests {
             if self.hang == Some(command) {
                 std::future::pending::<()>().await;
             }
-            // Each answer counts one more review of the card.
-            let answers = self.log.lock().unwrap().iter().filter(|(c, _)| c == "answer").count();
+            // Each answer counts one more review of its card.
+            let note = args["path"].as_str().and_then(|p| p.split('/').nth(1)).unwrap_or_default().to_string();
+            let mine = |(c, a): &&(String, Value)| c == "answer" && a["noteId"].to_string() == note;
+            let answers = self.log.lock().unwrap().iter().filter(mine).count();
             (self.reply)(command, &args).unwrap_or_else(|| Ok(usual(command, &args, 1 + answers)))
         }
     }
@@ -401,6 +510,14 @@ mod tests {
 
     fn droid() -> (AnkiDroid<Fake>, Log) {
         droid_with(|_, _| None)
+    }
+
+    /// Answers a card and has the answer sent right away.
+    async fn sent(d: &AnkiDroid<Fake>, id: i64) -> crate::Result<Answered> {
+        match d.answer(id, 3).await? {
+            Answered::Counted => d.send_waiting(&mut *d.state.lock().await).await,
+            changed => Ok(changed),
+        }
     }
 
     fn calls(log: &Log, command: &str) -> Vec<Value> {
@@ -447,7 +564,7 @@ mod tests {
         let (d, log) = droid();
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
-        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+        assert!(matches!(sent(&d, CARD).await.unwrap(), Answered::Counted));
         let sent = calls(&log, "answer");
         assert_eq!((sent[0]["noteId"].as_i64(), sent[0]["ord"].as_i64(), sent[0]["ease"].as_i64()), (Some(NOTE), Some(0), Some(3)));
         assert!(sent[0]["tookMs"].as_u64().is_some());
@@ -465,8 +582,72 @@ mod tests {
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
         *due.lock().unwrap() = true;
-        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+        assert!(matches!(sent(&d, CARD).await.unwrap(), Answered::Counted));
         assert_eq!(calls(&log, "answer")[0]["noteId"].as_i64(), Some(NOTE));
+    }
+
+    /// A queue with two cards, the one of the fixtures (new) and a review.
+    fn two_cards() -> (AnkiDroid<Fake>, Log) {
+        droid_with(|c, a| {
+            let row = |note: i64| json!({"note_id": note.to_string(), "ord": "0", "button_count": "4", "next_review_times": "[\"\u{2068}1\u{2069}m\",\"6m\",\"10m\",\"\u{2068}4\u{2069}d\"]"});
+            match (c, a["path"].as_str()?) {
+                ("query", "schedule") => Some(Ok(json!({"rows": [row(NOTE), row(99)]}))),
+                _ if a["projection"] == json!(["type"]) => Some(Ok(json!({"rows": [{"type": "0"}]}))),
+                _ => None,
+            }
+        })
+    }
+
+    #[tokio::test]
+    async fn the_last_answer_is_held_and_can_be_taken_back() {
+        let (d, log) = two_cards();
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        assert!(!d.can_undo().await);
+        d.answer(CARD, 3).await.unwrap();
+        assert_eq!(d.current_card().await.unwrap().unwrap().card_id, 99_000, "goes on as if it had been sent");
+        assert!(d.can_undo().await && calls(&log, "answer").is_empty());
+
+        assert!(!d.undo("Japonês", 99_000).await.unwrap(), "not the last one");
+        assert!(d.undo("Japonês", CARD).await.unwrap());
+        assert_eq!(d.current_card().await.unwrap().unwrap().card_id, CARD);
+        d.answer(CARD, 2).await.unwrap();
+        d.current_card().await.unwrap();
+        d.answer(99_000, 4).await.unwrap();
+        let answers: Vec<_> = calls(&log, "answer").iter().map(|a| (a["noteId"].as_i64(), a["ease"].as_i64())).collect();
+        assert_eq!(answers, [(Some(NOTE), Some(2))], "only the corrected answer, once the next one came");
+        assert!(!d.undo("Japonês", CARD).await.unwrap(), "too late");
+        d.flush().await.unwrap();
+        d.flush().await.unwrap();
+        assert_eq!(calls(&log, "answer").len(), 2);
+    }
+
+    #[tokio::test]
+    async fn the_held_answer_already_shows_in_the_counts() {
+        let (d, _) = two_cards();
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        d.answer(CARD, 3).await.unwrap(); // "10m": it becomes a learning card
+        let deck = d.review_decks().await.unwrap().remove(0);
+        assert_eq!((deck.new, deck.learn, deck.review), (0, 2, 0));
+        d.undo("Japonês", CARD).await.unwrap();
+        let deck = d.review_decks().await.unwrap().remove(0);
+        assert_eq!((deck.new, deck.learn, deck.review), (1, 1, 0));
+        d.current_card().await.unwrap();
+        d.answer(CARD, 4).await.unwrap(); // "4d": done for today
+        let deck = d.review_decks().await.unwrap().remove(0);
+        assert_eq!((deck.new, deck.learn, deck.review), (0, 1, 0));
+    }
+
+    #[tokio::test]
+    async fn the_only_card_left_is_sent_at_once() {
+        let (d, log) = droid();
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        d.answer(CARD, 1).await.unwrap();
+        d.current_card().await.unwrap();
+        assert_eq!(calls(&log, "answer").len(), 1);
+        assert!(!d.can_undo().await);
     }
 
     #[tokio::test]
@@ -475,7 +656,7 @@ mod tests {
         let (d, _) = droid_with(|_, a| a["projection"].is_array().then(|| Ok(json!({"rows": [{"reps": "4"}]}))));
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
-        assert_eq!(d.answer(CARD, 3).await.unwrap_err().to_string(), "AnkiDroid: não gravou a resposta");
+        assert_eq!(sent(&d, CARD).await.unwrap_err().to_string(), "AnkiDroid: não gravou a resposta");
     }
 
     #[tokio::test]
@@ -483,7 +664,7 @@ mod tests {
         let (d, log) = droid();
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
-        assert!(matches!(d.answer(CARD + 1, 3).await.unwrap(), Answered::CardChanged));
+        assert!(matches!(sent(&d, CARD + 1).await.unwrap(), Answered::CardChanged));
         assert!(calls(&log, "answer").is_empty());
     }
 
@@ -492,7 +673,7 @@ mod tests {
         let (d, _) = droid_with(|c, _| (c == "answer").then(|| Ok(json!({"updated": 0}))));
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
-        let err = d.answer(CARD, 3).await.unwrap_err();
+        let err = sent(&d, CARD).await.unwrap_err();
         assert_eq!(err.to_string(), "AnkiDroid: não gravou a resposta");
     }
 
@@ -517,7 +698,7 @@ mod tests {
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
         *revoked.lock().unwrap() = true;
-        assert!(matches!(d.answer(CARD, 3).await, Err(Error::DroidPermission)));
+        assert!(matches!(sent(&d, CARD).await, Err(Error::DroidPermission)));
         assert!(calls(&log, "answer").is_empty());
     }
 
@@ -555,11 +736,11 @@ mod tests {
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
         *reps.lock().unwrap() = 2;
-        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::CardChanged));
+        assert!(matches!(sent(&d, CARD).await.unwrap(), Answered::CardChanged));
         assert!(calls(&log, "answer").is_empty());
         // Once shown again, it can be answered.
         d.current_card().await.unwrap();
-        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+        assert!(matches!(sent(&d, CARD).await.unwrap(), Answered::Counted));
     }
 
     #[tokio::test]
@@ -567,7 +748,7 @@ mod tests {
         let (d, _) = droid_with(|_, a| a["projection"].is_array().then(|| Err("Queue \"reps\" is unknown".into())));
         d.start_review("Japonês").await.unwrap();
         d.current_card().await.unwrap();
-        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
+        assert!(matches!(sent(&d, CARD).await.unwrap(), Answered::Counted));
     }
 
     #[tokio::test]

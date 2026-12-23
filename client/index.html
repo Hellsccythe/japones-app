@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Japonês App</title>
+  <script src="js/first-paint.js"></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="themes.css">
 </head>
@@ -99,6 +100,7 @@
           </div>
         </div>
         <div id="showRow" class="answer-row">
+          <button type="button" id="studyBack" class="secondary undo-btn" title="Voltar ao card anterior e mudar a resposta (Z)" data-icon="undo"><span>Anterior</span></button>
           <button id="showAnswer">Mostrar resposta <kbd>Espaço</kbd></button>
         </div>
         <div id="rateRow" class="answer-row hidden">
@@ -135,9 +137,11 @@
                 <button type="button" id="ankiPlay" class="btn-icon play" title="Ouvir (R)" aria-label="Ouvir" data-icon="volume"></button>
               </div>
             </div>
+            <button type="button" id="ankiSpeak" class="btn-icon play hidden" title="Ouvir (R)" aria-label="Ouvir" data-icon="volume"></button>
             <iframe id="ankiFrame" class="hidden" sandbox="" title="Card do Anki"></iframe>
           </div>
           <div id="ankiShowRow" class="answer-row">
+            <button type="button" id="ankiBackCard" class="secondary undo-btn" title="Voltar ao card anterior e mudar a resposta (Z)" data-icon="undo"><span>Anterior</span></button>
             <button type="button" id="ankiShow">Mostrar resposta <kbd>Espaço</kbd></button>
           </div>
           <div id="ankiRateRow" class="answer-row hidden"></div>
@@ -192,6 +196,11 @@
               <span>Estilo</span>
               <div id="stylePick" class="style-grid"></div>
               <input type="hidden" name="ui_style">
+            </div>
+            <div class="field"><span>Tamanho de tudo na tela</span>
+              <div class="zoom-box" role="group" aria-label="Zoom">
+                <button type="button" data-zoom="-1" title="Diminuir (Ctrl −)" aria-label="Diminuir">−</button><button type="button" data-zoom="0" title="Voltar a 100% (Ctrl 0)">100%</button><button type="button" data-zoom="1" title="Aumentar (Ctrl +)" aria-label="Aumentar">+</button>
+              </div>
             </div>
             <div class="field" id="themeField">
               <span>Tema</span>
@@ -397,6 +406,11 @@
       </div>
     </section>
   </main>
+
+  <!-- Zoom, in the corner (PC) -->
+  <div class="zoom-box corner desktop-only" role="group" aria-label="Zoom">
+    <button type="button" data-zoom="-1" title="Diminuir (Ctrl −)" aria-label="Diminuir">−</button><button type="button" data-zoom="0" title="Voltar a 100% (Ctrl 0)">100%</button><button type="button" data-zoom="1" title="Aumentar (Ctrl +)" aria-label="Aumentar">+</button>
+  </div>
 
   <!-- Cards do deck: takes the screen; the windows it opens come after it -->
   <div id="deckCards" class="overlay page hidden" role="dialog" aria-labelledby="deckCardsName">
