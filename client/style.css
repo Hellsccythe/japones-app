@@ -405,6 +405,7 @@ button.deck-cover:hover:not(:disabled) { filter: none; box-shadow: 0 0 0 3px var
 .study-head .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; }
 .study-head .seg button { height: 38px; min-height: 0; font-weight: 500; }
 .study-head .seg button.on { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+.spinning .ic { animation: spin 1s linear infinite; }
 .study-head .btn-icon { flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .10); }
 
 /* The deck list: today's total, decks with cards, then the ones up to date. */
@@ -454,7 +455,7 @@ button.deck-cover:hover:not(:disabled) { filter: none; box-shadow: 0 0 0 3px var
 
 /* Cards do deck. */
 .overlay.page { padding: 0; }
-.overlay.page > .sheet { width: 100%; height: 100%; max-width: none; border: none; border-radius: 0; background: var(--bg); display: flex; flex-direction: column; gap: 12px; padding: calc(12px + var(--sa-top)) max(12px, calc(50% - 380px)) calc(12px + var(--sa-bottom)); overflow: hidden; }
+.overlay.page > .sheet { width: 100%; height: 100%; max-width: none; border: none; border-radius: 0; background: var(--bg); display: flex; flex-direction: column; gap: 12px; padding: calc(12px + var(--sa-top)) max(12px + var(--sa-right), 50% - 380px) calc(12px + var(--sa-bottom)) max(12px + var(--sa-left), 50% - 380px); overflow: hidden; }
 .page-top { display: flex; align-items: center; gap: 4px; }
 .page-top h2 { flex: 1; min-width: 0; margin: 0 4px; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-top .btn-icon { width: 42px; height: 42px; flex: none; }
@@ -622,7 +623,7 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .status-dot { order: 9; width: 36px; height: 52px; }
   /* Edge to edge: scrolled text must not show through the status bar. */
   body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--sa-top); background: var(--bg); z-index: 9; pointer-events: none; }
-  main { margin-left: 0; padding: calc(12px + var(--sa-top)) 12px calc(var(--nav-h) + 16px + var(--sa-bottom)); }
+  main { margin-left: 0; padding: calc(12px + var(--sa-top)) calc(12px + var(--sa-right)) calc(var(--nav-h) + 16px + var(--sa-bottom)) calc(12px + var(--sa-left)); }
   .toast { left: 50%; bottom: calc(var(--nav-h) + 12px + var(--sa-bottom)); }
   .cfg { grid-template-columns: 1fr; }
   .cfg-nav { position: static; }
@@ -654,7 +655,8 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   .settings label.inline { align-items: flex-start; }
 
   .overlay.up { align-items: flex-end; padding: 0; }
-  .overlay.up > .sheet { width: 100%; border-radius: 22px 22px 0 0; padding-bottom: calc(20px + var(--sa-bottom)); }
+  .overlay.up { padding-top: calc(16px + var(--sa-top)); }
+  .overlay.up > .sheet { width: 100%; border-radius: 22px 22px 0 0; padding: 20px calc(20px + var(--sa-right)) calc(20px + var(--sa-bottom)) calc(20px + var(--sa-left)); }
 
   /* Study: the card takes the screen, with the answers right under it within thumb reach. */
   body:has(#tab-estudar.active .study:not(.hidden)) :is(.sidebar, #updateBar) { display: none; }
@@ -670,4 +672,14 @@ kbd { font-family: var(--ui); font-size: 11px; opacity: .7; }
   kbd { display: none; }
   /* Segmented choices fill the width in a grid instead of running off the screen. */
   .seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+}
+
+/* A phone lying down: little height, so things shrink and scroll instead of covering each other. */
+@media (max-height: 480px) {
+  .study { min-height: 0; gap: 8px; }
+  .study .card { min-height: 150px; padding-block: 12px; }
+  #ankiFrame { min-height: 150px; }
+  .answer-row { position: static; }
+  .overlay.page > .sheet { overflow-y: auto; }
+  .overlay.page .card-rows { flex: none; max-height: 70vh; }
 }

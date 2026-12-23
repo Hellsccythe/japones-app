@@ -8,6 +8,9 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 - **Botão Anterior na revisão** (ou a tecla Z): volta ao card que você acabou de responder, já com a resposta aberta, para trocar por exemplo de Bom para Difícil. A resposta antiga é desfeita. Nos decks do app e no Anki do PC dá para voltar vários cards; no AnkiDroid, só o último.
 - **Som em qualquer card do Anki**: um ícone no canto do card toca o áudio dele ou, se não tiver, fala o japonês com a voz do app.
 - **Zoom**: Ctrl + roda do mouse, Ctrl + e Ctrl − (Ctrl 0 volta a 100%), ou os botões no canto da janela. No celular, em Ajustes › Aparência.
+- **Sincronizar sem aviso no AnkiDroid**: toque quando quiser. O ícone gira e, se o AnkiDroid ainda não aceitar, o app espera e pede sozinho. A lista de decks se atualiza quando a sincronização termina.
+- **O app abre direto no seu estilo**, sem aparecer escuro primeiro e trocar depois.
+- **Celular deitado e com notch**: nada fica atrás do recorte da câmera nem por cima do texto.
 
 ## [0.4.9]
 

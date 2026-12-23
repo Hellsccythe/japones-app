@@ -52,6 +52,10 @@ async function renderDecks() {
     $('#ankiDeckList').innerHTML = `<div class="empty">${escapeHtml(ankiMessage(err).text)}<br>${next}</div>`;
     return;
   }
+  drawDecks();
+}
+
+function drawDecks() {
   $('#ankiDeckList').innerHTML = deckListHtml(decks, cover) || '<p class="empty">Nenhum deck no Anki ainda.</p>';
 }
 
@@ -211,36 +215,84 @@ async function flush() {
   await invoke('anki_review_flush').catch((err) => errorToast(err, 'A última resposta pode não ter sido contada. '));
 }
 
-// AnkiDroid ignores a sync asked too soon after the last one, so a second tap
-// is asked again by itself once AnkiDroid takes it.
+/** The sync button turns while a sync is asked, waited for or under way; it can always be tapped. */
+const spin = (on) => $('#ankiSync').classList.toggle('spinning', on);
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const visible = () =>
+  new Promise((done) => {
+    const check = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', check);
+      done();
+    };
+    document.addEventListener('visibilitychange', check);
+    check();
+  });
+
+// AnkiDroid ignores a sync asked too soon after the last one. The person doesn't
+// have to know: the request waits here and goes as soon as AnkiDroid takes it.
 let lastDroidSync = null;
 let droidRetry = null;
+const watching = latest();
 
-function askDroidAgain(wait) {
-  clearTimeout(droidRetry);
-  droidRetry = setTimeout(() => {
-    droidRetry = null;
-    lastDroidSync = Date.now();
-    invoke('anki_sync').catch((err) => errorToast(err, say.syncFailed));
-  }, wait);
+/** AnkiDroid doesn't say when it finishes, so the list is looked at again for a while. */
+async function watchDroidSync() {
+  const current = watching.take();
+  await wait(500); // AnkiDroid is coming to the front
+  await visible();
+  for (const [i, ms] of [1500, 2000, 3000, 4000, 6000, 10000, 15000].entries()) {
+    await wait(ms);
+    if (!current()) return;
+    if (session || mode() !== 'anki') break;
+    const before = JSON.stringify(decks);
+    await fetchDecks().catch(() => {});
+    if (!current() || session) break;
+    const changed = JSON.stringify(decks) !== before;
+    if (changed) drawDecks();
+    if (changed || i === 3) spin(!!droidRetry);
+  }
+  if (current()) spin(!!droidRetry);
 }
 
-const sync = oneAtATime(async () => {
-  const wait = isAndroid ? syncRetryIn(lastDroidSync, Date.now()) : 0;
-  if (wait) {
-    askDroidAgain(wait);
-    return toast(say.syncLater(Math.ceil(wait / 1000)));
+async function askDroid() {
+  clearTimeout(droidRetry);
+  droidRetry = null;
+  spin(true);
+  const later = syncRetryIn(lastDroidSync, Date.now());
+  if (later) {
+    droidRetry = setTimeout(() => {
+      droidRetry = null;
+      // Never over a review: it would take the card off the screen.
+      if (session || document.hidden) return spin(false);
+      askDroid();
+    }, later);
+    return renderDecks();
   }
+  try {
+    lastDroidSync = Date.now();
+    await invoke('anki_sync');
+    watchDroidSync();
+  } catch (err) {
+    lastDroidSync = null;
+    spin(false);
+    errorToast(err, say.syncFailed);
+  }
+}
+
+const syncPc = oneAtATime(async () => {
+  spin(true);
   toast(say.syncing);
   try {
     await invoke('anki_sync');
-    if (isAndroid) lastDroidSync = Date.now();
     toast(say.synced);
   } catch (err) {
     errorToast(err, say.syncFailed);
   }
+  spin(false);
   if (!session) renderDecks();
 });
+
+const sync = () => (isAndroid ? askDroid() : syncPc());
 
 async function permit() {
   try {
@@ -345,7 +397,7 @@ export function init() {
     else if (e.target.closest('[data-stop]')) leave();
     else if (e.target.closest('[data-next]')) start(nextDeck(decks, session.deck).name);
   });
-  $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
+  $('#ankiSync').addEventListener('click', sync);
   $('#ankiLeave').addEventListener('click', leave);
   $('#ankiShow').addEventListener('click', () => showAnswer());
   $('#ankiBackCard').addEventListener('click', goBack);

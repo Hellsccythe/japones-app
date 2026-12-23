@@ -10,7 +10,6 @@ export const texts = (android) =>
         hint: 'Quem guarda o progresso e sincroniza com o AnkiWeb é o AnkiDroid. Para levar um deck deste app para lá, salve o .apkg e abra no AnkiDroid.',
         syncing: 'Pedindo ao AnkiDroid para sincronizar…',
         synced: 'Pedi ao AnkiDroid para sincronizar.',
-        syncLater: (s) => `O AnkiDroid espera 2 minutos entre uma sincronização e outra; peço a ele sozinho daqui a ${s} s.`,
         syncFailed: 'Não pedi a sincronização (as revisões já estão salvas no AnkiDroid). ',
       }
     : {

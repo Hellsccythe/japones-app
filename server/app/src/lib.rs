@@ -25,6 +25,19 @@ struct Furigana {
     tokens: Vec<Token>,
 }
 
+/// The page background of each style, as in client/themes.css and style.css.
+#[cfg(desktop)]
+fn background(style: &str, dark: bool) -> (u8, u8, u8) {
+    match (style, dark) {
+        ("violeta", _) => (0x0e, 0x0e, 0x11),
+        ("washi", _) => (0xf6, 0xf1, 0xe7),
+        ("sakura", _) => (0x10, 0x14, 0x2b),
+        ("colorido", _) => (0xff, 0xff, 0xff),
+        (_, true) => (0x11, 0x12, 0x14),
+        (_, false) => (0xf7, 0xf6, 0xf3),
+    }
+}
+
 /// "Sair" in the exit question (Android's back button): closes the app's activity.
 #[tauri::command]
 fn exit_app(app: tauri::AppHandle) {
@@ -573,7 +586,15 @@ pub fn run() {
             let data_dir = std::env::var_os("JAPONES_APP_DATA")
                 .map(PathBuf::from)
                 .unwrap_or(app.path().app_data_dir()?);
-            app.manage(Engine::open(&data_dir)?);
+            let engine = Engine::open(&data_dir)?;
+            // What shows until the page draws (the page does its part in first-paint.js).
+            #[cfg(desktop)]
+            if let Some(window) = app.get_webview_window("main") {
+                let s = engine.settings();
+                let dark = s.theme == "dark" || (s.theme != "light" && window.theme().is_ok_and(|t| t == tauri::Theme::Dark));
+                let _ = window.set_background_color(Some(background(&s.ui_style, dark).into()));
+            }
+            app.manage(engine);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

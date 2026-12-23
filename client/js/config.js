@@ -22,6 +22,9 @@ export function applyAppearance(s) {
   const changed = document.documentElement.dataset.style !== style;
   document.documentElement.dataset.style = style;
   applyTheme(themeFor(style, s.theme));
+  try {
+    localStorage.setItem('look', JSON.stringify({ style, theme: themeFor(style, s.theme) })); // for first-paint.js
+  } catch {}
   $('#themeField').classList.toggle('hidden', style !== 'classico');
   $('#stylePick').innerHTML = pickerHtml(style);
   if (changed) renderHome();

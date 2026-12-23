@@ -7,13 +7,12 @@ import { LEVELS, stepZoom, savedZoom, percent, zoomKey } from './zoom-rules.js';
 
 const KEY = 'zoom';
 const WHEEL_GAP = 60; // ms: a wheel sends many events per turn
-const deviceWidth = Math.min(screen.width, window.innerWidth); // before any zoom
 let level = 1;
 
 function apply() {
   if (isAndroid) {
     // The phone has no window zoom: a narrower page is drawn bigger.
-    const width = level === 1 ? 'device-width, initial-scale=1' : Math.round(deviceWidth / level);
+    const width = level === 1 ? 'device-width, initial-scale=1' : Math.round(screen.width / level);
     $('meta[name=viewport]').content = `width=${width}, viewport-fit=cover`;
     setInsetZoom(level);
   } else {
@@ -42,6 +41,8 @@ export function init() {
     level = savedZoom(localStorage.getItem(KEY));
   } catch {}
   apply();
+  // Lying down the screen is wider: work the width out again.
+  if (isAndroid) screen.orientation?.addEventListener('change', () => setTimeout(apply, 100));
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.zoom-box [data-zoom]');

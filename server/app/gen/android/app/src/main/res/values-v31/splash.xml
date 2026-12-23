@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon screen Android shows while the app opens, in the background of each style.
+     MainActivity picks the one for next time. -->
+<resources>
+    <style name="Splash.classico_light" parent="Theme.japones_app">
+        <item name="android:windowSplashScreenBackground">#f7f6f3</item>
+        <item name="android:windowBackground">@color/splash_classico_light</item>
+    </style>
+    <style name="Splash.classico_dark" parent="Theme.japones_app">
+        <item name="android:windowSplashScreenBackground">#111214</item>
+        <item name="android:windowBackground">@color/splash_classico_dark</item>
+    </style>
+    <style name="Splash.violeta" parent="Theme.japones_app">
+        <item name="android:windowSplashScreenBackground">#0e0e11</item>
+        <item name="android:windowBackground">@color/splash_violeta</item>
+    </style>
+    <style name="Splash.washi" parent="Theme.japones_app">
+        <item name="android:windowSplashScreenBackground">#f6f1e7</item>
+        <item name="android:windowBackground">@color/splash_washi</item>
+    </style>
+    <style name="Splash.sakura" parent="Theme.japones_app">
+        <item name="android:windowSplashScreenBackground">#10142b</item>
+        <item name="android:windowBackground">@color/splash_sakura</item>
+    </style>
+    <style name="Splash.colorido" parent="Theme.japones_app">
+        <item name="android:windowSplashScreenBackground">#ffffff</item>
+        <item name="android:windowBackground">@color/splash_colorido</item>
+    </style>
+    <color name="splash_classico_light">#f7f6f3</color>
+    <color name="splash_classico_dark">#111214</color>
+    <color name="splash_violeta">#0e0e11</color>
+    <color name="splash_washi">#f6f1e7</color>
+    <color name="splash_sakura">#10142b</color>
+    <color name="splash_colorido">#ffffff</color>
+</resources>
