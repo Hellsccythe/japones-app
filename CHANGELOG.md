@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.4.10]
+
 - **Botão Anterior na revisão** (ou a tecla Z): volta ao card que você acabou de responder, já com a resposta aberta, para trocar por exemplo de Bom para Difícil. A resposta antiga é desfeita. Nos decks do app e no Anki do PC dá para voltar vários cards; no AnkiDroid, só o último.
 - **Som em qualquer card do Anki**: um ícone no canto do card toca o áudio dele ou, se não tiver, fala o japonês com a voz do app.
 - **Zoom**: Ctrl + roda do mouse, Ctrl + e Ctrl − (Ctrl 0 volta a 100%), ou os botões no canto da janela. No celular, em Ajustes › Aparência.
