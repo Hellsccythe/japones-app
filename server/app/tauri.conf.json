@@ -48,9 +48,13 @@
     "windows": {
       "nsis": {
         "languages": [
-          "PortugueseBR",
-          "English"
+          "PortugueseBR"
         ],
+        "template": "installer/installer.nsi",
+        "installerHooks": "installer/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "uninstallerHeaderImage": "installer/art/header.bmp",
         "displayLanguageSelector": false,
         "installMode": "currentUser"
       }
