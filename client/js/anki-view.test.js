@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn, audioType } from './anki-view.js';
 
 test('mode is remembered, on the PC and on the phone', () => {
   assert.equal(initialMode(null), 'local');
@@ -49,6 +49,10 @@ test('the frame blocks remote loads and drops sound tags', () => {
 test('without furigana the readings are hidden, whatever the card says', () => {
   assert.doesNotMatch(frameDoc('', '<ruby>猫<rt>ねこ</rt></ruby>'), /rt,rp/);
   assert.match(frameDoc('rt{display:block}', '猫', { furigana: false }), /rt\{display:block\} rt,rp\{display:none!important\}<\/style>/);
+});
+
+test('sounds of any common format get their type', () => {
+  assert.deepEqual(['a.MP3', 'b.c.ogg', 'd.wav', 'e'].map(audioType), ['audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/wav']);
 });
 
 test('a double press answers once, and the next press works again', async () => {

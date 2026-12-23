@@ -16,3 +16,7 @@ test('missing or broken insets set nothing', () => {
   assert.deepEqual(insetVars('not json'), {});
   assert.deepEqual(insetVars(undefined), {});
 });
+
+test('a zoomed app needs fewer CSS px for the same bar', () => {
+  assert.deepEqual(insetVars('{"top":50}', 1.25), { '--sa-top': '40px' });
+});

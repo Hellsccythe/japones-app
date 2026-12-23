@@ -244,6 +244,16 @@ async fn anki_review_answer(app: tauri::AppHandle, engine: State<'_, Engine>, ca
 }
 
 #[tauri::command]
+async fn anki_review_undo(app: tauri::AppHandle, engine: State<'_, Engine>, deck: String, card_id: i64) -> CmdResult<Option<engine::AnkiCardView>> {
+    with_cards!(app, engine, from => engine.anki_review_undo(from, &deck, card_id).await)
+}
+
+#[tauri::command]
+async fn anki_review_flush(app: tauri::AppHandle, engine: State<'_, Engine>) -> CmdResult<()> {
+    with_cards!(app, engine, from => engine.anki_review_flush(from).await)
+}
+
+#[tauri::command]
 async fn anki_media(app: tauri::AppHandle, engine: State<'_, Engine>, filename: String) -> CmdResult<Option<String>> {
     let file = with_cards!(app, engine, from => engine.anki_media(from, &filename).await)?;
     Ok(file.map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes)))
@@ -517,6 +527,11 @@ fn answer_card(engine: State<'_, Engine>, card_id: i64, rating: u8, took_ms: i64
 }
 
 #[tauri::command]
+fn undo_answer(engine: State<'_, Engine>, card_id: i64) -> CmdResult<Option<StudyView>> {
+    engine.undo_answer(card_id).map_err(err)
+}
+
+#[tauri::command]
 async fn backup_study(app: tauri::AppHandle, engine: State<'_, Engine>, path: FilePath) -> CmdResult<()> {
     output(&app, &path, |p| async move { engine.backup_study(&p).map_err(err) }).await
 }
@@ -584,6 +599,8 @@ pub fn run() {
             anki_review_start,
             anki_review_current,
             anki_review_answer,
+            anki_review_undo,
+            anki_review_flush,
             anki_media,
             anki_sync,
             anki_permission,
@@ -624,6 +641,7 @@ pub fn run() {
             add_to_deck,
             next_card,
             answer_card,
+            undo_answer,
             backup_study,
             restore_study,
             import_apkg,

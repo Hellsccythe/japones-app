@@ -21,6 +21,8 @@ class MainActivity : TauriActivity() {
   // gesture bar but reports 0 for env(safe-area-inset-*): hand the page the
   // real insets, read at start-up and pushed again whenever they change.
   override fun onWebViewCreate(webView: WebView) {
+    // Obey the width in the page's viewport tag, which is how client/js/zoom.js zooms.
+    webView.settings.useWideViewPort = true
     webView.addJavascriptInterface(object {
       @JavascriptInterface fun get(): String = insetsJson
 

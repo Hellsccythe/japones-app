@@ -4,7 +4,7 @@
 import { openAddCards } from './add-cards.js';
 import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid } from './api.js';
 import { ankiMessage } from './anki.js';
-import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn } from './anki-view.js';
+import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn, audioType } from './anki-view.js';
 import { openSection } from './config.js';
 import { deckListHtml, endHtml, hasSubs, nextDeck } from './deck-list.js';
 import { openMenu } from './deck-menu.js';
@@ -13,10 +13,12 @@ import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
 import { tokensHtml } from './render.js';
 import { leaveStudy } from './estudar.js';
+import { speechOf } from './card-rows.js';
+import { ensureReady } from './setup.js';
 import { progress, progressHtml } from './study-rules.js';
 import { furiganaOn, onFuriganaChange } from './study-furigana.js';
 
-let session = null; // { deck, answered, total } of the review on screen
+let session = null; // { deck, answered, undoable, total } of the review on screen
 let card = null;
 let shown = false; // is the answer on screen?
 let pending = Promise.resolve();
@@ -66,7 +68,7 @@ async function renderEnd() {
   await fetchDecks();
   const deck = decks.find((d) => d.name === mine?.deck);
   if (!deck || session !== mine) return;
-  $('#ankiDone').innerHTML = endHtml({ deck, answered: mine.answered, next: nextDeck(decks, deck.name), cover });
+  $('#ankiDone').innerHTML = endHtml({ deck, answered: mine.answered, next: nextDeck(decks, deck.name), cover, canUndo: mine.undoable.length > 0 });
 }
 
 const counting = latest();
@@ -82,9 +84,32 @@ async function renderProgress() {
   $('#ankiProgress').innerHTML = progressHtml(mine.total, counts);
 }
 
+/** The Japanese to say for a card of another note type. With the question in another
+ *  language nothing is said before the answer: the voice would give it away. */
+const speech = () => speechOf(card.question) || (shown ? speechOf(card.answer) : '');
+
+/** Plays the card's own sound or, without one, says it with the app's voice. */
+async function playCard(button) {
+  if (!card) return;
+  const ours = card.kind === 'ours';
+  const text = ours ? card.sentence : speech();
+  // The sound in a card of another type may be the answer: only once it shows.
+  const file = ours || shown ? card.audio_file : null;
+  if (!text && !file) return;
+  const say = () => ensureReady('voz').then((ok) => ok && play(text, button));
+  if (!file) return text && say();
+  let b64 = null;
+  await busy(button, async () => {
+    b64 = await invoke('anki_media', { filename: file });
+    if (b64) await playUrl(`data:${audioType(file)};base64,${b64}`);
+  });
+  if (!b64 && text) await say();
+}
+
 /** Draws the side on screen of a card made by another note type. */
 function drawFrame() {
   if (!card || card.kind === 'ours') return;
+  $('#ankiSpeak').classList.toggle('hidden', !speech() && !(shown && card.audio_file));
   $('#ankiFrame').srcdoc = frameDoc(card.css, shown ? card.answer : card.question, { furigana: furiganaOn() });
   // On the phone a long answer can be scrolled; the question lets taps through to the card.
   $('#ankiFrame').classList.toggle('scrolls', isAndroid && shown);
@@ -95,6 +120,7 @@ function showCard(next) {
   shown = false;
   stopAudio();
   const done = !card;
+  $('#ankiBackCard').disabled = !session.undoable.length;
   $('#ankiCard').classList.toggle('hidden', done);
   $('#ankiShowRow').classList.toggle('hidden', done);
   $('#ankiRateRow').classList.add('hidden');
@@ -104,6 +130,7 @@ function showCard(next) {
 
   const ours = card.kind === 'ours';
   $('#ankiOurs').classList.toggle('hidden', !ours);
+  $('#ankiSpeak').classList.add('hidden');
   $('#ankiFrame').classList.toggle('hidden', ours);
   if (ours) {
     $('#ankiSentence').innerHTML = tokensHtml(card.tokens);
@@ -116,12 +143,12 @@ function showCard(next) {
     .join('');
 }
 
-function showAnswer() {
+function showAnswer({ quiet = false } = {}) {
   if (!card || shown) return;
   shown = true;
   if (card.kind === 'ours') {
     $('#ankiBack').classList.remove('hidden');
-    if ($('#autoPlay').checked) $('#ankiPlay').click();
+    if (!quiet && $('#autoPlay').checked) $('#ankiPlay').click();
   } else drawFrame();
   $('#ankiShowRow').classList.add('hidden');
   $('#ankiRateRow').classList.remove('hidden');
@@ -130,8 +157,11 @@ function showAnswer() {
 async function sendAnswer(ease) {
   if (!card || !shown) return;
   const mine = session;
+  const cardId = card.card_id;
   try {
-    const result = await invoke('anki_review_answer', { cardId: card.card_id, ease });
+    const result = await invoke('anki_review_answer', { cardId, ease });
+    // Anki on the PC undoes answer after answer; AnkiDroid, only the last one.
+    mine.undoable = !result.can_undo ? [] : isAndroid ? [cardId] : [...mine.undoable, cardId];
     if (result.counted) mine.answered++;
     else toast('O card mudou no Anki; essa resposta não foi contada.', true);
     if (session !== mine) return;
@@ -142,12 +172,44 @@ async function sendAnswer(ease) {
     errorToast(err, 'A última resposta pode não ter sido contada. ');
     if (session !== mine) return;
     closeSession();
+    await flush();
     renderDecks();
   }
 }
 
 // `pending` only changes when an answer really starts, so leaving waits for it.
 const rate = oneAtATime((ease) => (pending = sendAnswer(ease)));
+
+/** Back to the card answered last, its answer already showing, to answer it again. */
+async function undoLast() {
+  const mine = session;
+  const cardId = mine?.undoable.at(-1);
+  if (!cardId) return;
+  await pending;
+  try {
+    const back = await invoke('anki_review_undo', { deck: mine.deck, cardId });
+    if (session !== mine) return;
+    mine.undoable.pop();
+    if (!back) {
+      $('#ankiBackCard').disabled = true;
+      return toast('Essa resposta já foi gravada no AnkiDroid e não dá mais para mudar.', true);
+    }
+    mine.answered--;
+    showCard(back);
+    if (back.card_id === cardId) showAnswer({ quiet: true });
+    else toast('Resposta desfeita. O Anki pôs este card na frente porque o tempo dele venceu; o anterior volta em seguida.');
+  } catch (err) {
+    errorToast(err);
+  }
+}
+const goBack = oneAtATime(undoLast);
+
+/** AnkiDroid only gets the last answer when it can't change anymore: now. */
+async function flush() {
+  if (!isAndroid) return;
+  await pending;
+  await invoke('anki_review_flush').catch((err) => errorToast(err, 'A última resposta pode não ter sido contada. '));
+}
 
 // AnkiDroid ignores a sync asked too soon after the last one, so a second tap
 // is asked again by itself once AnkiDroid takes it.
@@ -197,7 +259,7 @@ async function start(name) {
     if (!current()) return;
     // Going on to the next deck: what was answered before still has to be synced.
     const unsynced = !!session && (session.unsynced || session.answered > 0);
-    session = { deck: name, answered: 0, unsynced };
+    session = { deck: name, answered: 0, undoable: [], unsynced };
     $('#ankiProgress').innerHTML = '';
     $('#ankiDeckName').textContent = name.split('::').pop();
     $('#ankiDecks').classList.add('hidden');
@@ -223,6 +285,7 @@ async function leave() {
   closeSession();
   if (!mine) return;
   await pending;
+  await flush();
   if (mine.answered || mine.unsynced) await sync();
   renderDecks();
 }
@@ -278,14 +341,30 @@ export function init() {
     }
   });
   $('#ankiDone').addEventListener('click', (e) => {
-    if (e.target.closest('[data-stop]')) leave();
+    if (e.target.closest('[data-undo]')) goBack();
+    else if (e.target.closest('[data-stop]')) leave();
     else if (e.target.closest('[data-next]')) start(nextDeck(decks, session.deck).name);
   });
   $('#ankiSync').addEventListener('click', (e) => busy(e.currentTarget, sync));
   $('#ankiLeave').addEventListener('click', leave);
-  $('#ankiShow').addEventListener('click', showAnswer);
+  $('#ankiShow').addEventListener('click', () => showAnswer());
+  $('#ankiBackCard').addEventListener('click', goBack);
+  // Leaving the app may be for good: the held answer goes now.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !isAndroid || !session?.undoable.length) return;
+    session.undoable = [];
+    $('#ankiBackCard').disabled = true;
+    $('#ankiDone [data-undo]')?.remove();
+    flush();
+  });
   // After adding: if the session had run out, start it again to pick up the new cards.
-  $('#ankiAdd').addEventListener('click', () => session && openAddCards(session.deck, 'anki', () => session && !card && start(session.deck)));
+  $('#ankiAdd').addEventListener('click', () => session && openAddCards(session.deck, 'anki', () => {
+    if (!session) return;
+    // Anki's undo would now take back the new cards, not the answer.
+    if (!isAndroid) session.undoable = [];
+    $('#ankiBackCard').disabled = !session.undoable.length;
+    if (!card) start(session.deck);
+  }));
   // The whole card answers a tap, not just the text (easier while listening).
   $('#ankiCard').addEventListener('click', (e) => {
     if (!e.target.closest('button')) showAnswer();
@@ -295,24 +374,15 @@ export function init() {
     if (b) rate(Number(b.dataset.ease));
   });
   onFuriganaChange(drawFrame);
-  $('#ankiPlay').addEventListener('click', (e) => {
-    if (card?.kind !== 'ours') return;
-    const { audio_file: file, sentence } = card;
-    const button = e.currentTarget;
-    if (!file) return play(sentence, button);
-    busy(button, async () => {
-      const b64 = await invoke('anki_media', { filename: file });
-      if (!b64) return play(sentence, button);
-      const type = file.toLowerCase().endsWith('.mp3') ? 'mpeg' : 'wav';
-      await playUrl(`data:audio/${type};base64,${b64}`);
-    });
-  });
+  $('#ankiPlay').addEventListener('click', (e) => playCard(e.currentTarget));
+  $('#ankiSpeak').addEventListener('click', (e) => playCard(e.currentTarget));
 
   document.addEventListener('keydown', (e) => {
     if (!session || mode() !== 'anki' || !$('#tab-estudar').classList.contains('active')) return;
     if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') leave();
-    else if (e.key === 'r' || e.key === 'R') $('#ankiPlay').click();
+    else if (e.key === 'r' || e.key === 'R') playCard($(card?.kind === 'ours' ? '#ankiPlay' : '#ankiSpeak'));
+    else if (e.key === 'z' || e.key === 'Z') goBack();
     else if (!card) return;
     else if (!shown && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();

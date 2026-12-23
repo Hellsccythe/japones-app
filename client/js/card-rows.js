@@ -20,6 +20,12 @@ export function plain(html) {
 
 const JAPANESE = /[ぁ-んァ-ヶ一-龯]/;
 
+/** What to say aloud for a side of a card: its first line with Japanese, "" when there is none. */
+export function speechOf(html) {
+  const lines = String(html ?? '').split(/<br\s*\/?>|<hr[^>]*>|<\/?(?:div|p|li|h\d|tr|td)\b[^>]*>|\n/i);
+  return lines.map(plain).find((l) => JAPANESE.test(l))?.slice(0, 300) ?? '';
+}
+
 /** A note of Anki as a row: its Japanese side, then the first field that explains it. */
 export function ankiRow(note) {
   const get = (name) => note.fields.find((f) => f.name === name)?.value;

@@ -79,6 +79,11 @@ export function frameDoc(css, html, { furigana = true } = {}) {
 </head><body class="card">${body}</body></html>`;
 }
 
+const AUDIO_TYPES = { mp3: 'mpeg', ogg: 'ogg', oga: 'ogg', opus: 'ogg', m4a: 'mp4', mp4: 'mp4', aac: 'aac', flac: 'flac', webm: 'webm' };
+
+/** The MIME type of a sound file of Anki, by its extension. */
+export const audioType = (file) => `audio/${AUDIO_TYPES[file.split('.').pop().toLowerCase()] ?? 'wav'}`;
+
 /** Wraps an async `fn` so calls made while it is running are ignored. */
 export function oneAtATime(fn) {
   let running = false;
