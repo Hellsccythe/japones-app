@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.5.1]
+
 - **Corrigido: a atualização no Windows podia parar em "Falha ao fechar Japonês App"**. O instalador tentava fechar o app enquanto ele ainda estava saindo e desistia na hora. Agora ele espera o app sair, insiste e, se mesmo assim não der, deixa tentar de novo.
 
 ## [0.5.0]
