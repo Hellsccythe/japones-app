@@ -28,6 +28,59 @@ Var Handle
 !macroend
 !define Px "!insertmacro Px"
 
+; Closes the app before its files are touched. The updater opens this installer and only then
+; leaves, and with an AI in memory that takes a moment: while the app is leaving, Windows
+; refuses to close it (error 351). So an update first waits, and a refusal is asked again.
+!macro AppIsOpen out ; 1 or 0
+  StrCpy ${out} 0
+  !insertmacro RestartManager_StartSession $R0
+  ${If} $R0 != ""
+    !insertmacro RestartManager_RegisterFile $R0 "$INSTDIR\${MAINBINARYNAME}.exe"
+    ${If} $0 = 0
+      System::Call 'RSTRTMGR::RmGetList(p R0, *i .r1, *i .r2, p 0, *i .r3) i .r0'
+      ${IfThen} $0 = ${ERROR_MORE_DATA} ${|} StrCpy ${out} 1 ${|}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro CloseApp
+  StrCpy $R5 0
+  ${If} $UpdateMode = 1
+    StrCpy $R5 20 ; checks before closing it, 250 ms apart
+  ${EndIf}
+  StrCpy $R6 0 ; 1 when the person agreed to close it
+  close_again:
+  StrCpy $R7 20 ; checks before giving up
+  close_check:
+  !insertmacro AppIsOpen $R4
+  ${If} $R4 = 1
+    ${If} $R5 > 0
+      IntOp $R5 $R5 - 1
+    ${Else}
+      ${If} $PassiveMode <> 1
+      ${AndIf} $R6 = 0
+        MessageBox MB_OKCANCEL "O Japonês App está aberto.$\nClique em OK para fechar e continuar." /SD IDOK IDOK close_agreed
+        !insertmacro RestartManager_EndSession $R0
+        Abort "O Japonês App está aberto. Feche o app e tente de novo."
+        close_agreed:
+        StrCpy $R6 1
+      ${EndIf}
+      System::Call 'RSTRTMGR::RmShutdown(p R0, i ${RmForceShutdown}, p 0) i .r0'
+      IntOp $R7 $R7 - 1
+    ${EndIf}
+    !insertmacro RestartManager_EndSession $R0
+    ${If} $R7 > 0
+      Sleep 250
+      Goto close_check
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "O Windows não deixou fechar o Japonês App.$\n$\nFeche o app e tente de novo." /SD IDCANCEL IDRETRY close_again
+    Abort "A instalação não terminou. Feche o Japonês App e tente de novo."
+  ${EndIf}
+  ${If} $R0 != ""
+    !insertmacro RestartManager_EndSession $R0
+  ${EndIf}
+!macroend
+
 ; Unpacks art\NAME-SCALE.bmp to $PLUGINSDIR\art.bmp
 !macro PictureAt name scale
   ${If} $Scale = ${scale}
