@@ -3,11 +3,12 @@
 
 /**
  * `state`: { exitAsk, overlay: {canBack, canClose} | null, deckEdit, selection,
- * studying, configSection, tab, results, homeDetails }.
+ * wordPop, studying, configSection, tab, results, homeDetails }.
  */
 export function backAction(s) {
   if (s.exitAsk) return 'cancel-exit';
   if (s.overlay) return s.overlay.canBack ? 'overlay-back' : s.overlay.canClose ? 'overlay-close' : 'stay';
+  if (s.wordPop) return 'close-word-pop';
   if (s.deckEdit) return 'close-deck-edit';
   if (s.selection) return 'clear-selection';
   if (s.studying) return 'leave-study';

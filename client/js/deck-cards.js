@@ -1,5 +1,6 @@
 // "Cards do deck": every card of a deck, to look through, add, edit, move to
-// another deck or delete, in this app's decks and in Anki's.
+// another deck or delete, in this app's decks and in Anki's. The window that edits
+// one card also opens by itself, from the review.
 
 import { $, invoke, dialog, toast, busy, escapeHtml } from './api.js';
 import { ankiMessage } from './anki.js';
@@ -10,6 +11,7 @@ import { icon } from './icons.js';
 const PAGE = 40; // rows drawn at a time, more as you scroll: a deck may have thousands
 
 let deck = null; // { id, name, dest: 'app' | 'anki', hasSubs, done }
+let changed = false; // was any card edited, moved or deleted since the window opened?
 let rows = [];
 let kind = 'all';
 let found = []; // the rows that pass the search and filter
@@ -18,6 +20,7 @@ let selecting = false;
 const picked = new Set();
 let editing = null;
 
+const listOpen = () => !$('#deckCards').classList.contains('hidden');
 const isAnki = () => deck.dest === 'anki';
 const errorToast = (err) => toast(isAnki() ? ankiMessage(err).text : String(err), true);
 const cards = (n) => `${n} ${n === 1 ? 'card' : 'cards'}`;
@@ -89,9 +92,14 @@ async function load() {
 
 const reload = () => load().catch(errorToast);
 
-/** Opens the cards of `deck` ({ id, name, dest, hasSubs }); `done()` runs when the window closes. */
-export async function openDeckCards(target, done = () => {}) {
+/** Opens the cards of `deck` ({ id, name, dest, hasSubs }); `done(changed)` runs when the window closes. */
+export function openDeckCards(target, done = () => {}) {
   deck = { ...target, done };
+  changed = false;
+  return openList();
+}
+
+async function openList() {
   rows = [];
   kind = 'all';
   drawn = 0;
@@ -114,9 +122,20 @@ export async function openDeckCards(target, done = () => {}) {
 
 function close() {
   $('#deckCards').classList.add('hidden');
+  finish();
+}
+
+function finish() {
   const { done } = deck;
   deck = null;
-  done();
+  done(changed);
+}
+
+/** Opens only the edit window, for the card being studied; `done(changed)` as in {@link openDeckCards}. */
+export function openCardEdit(target, row, done = () => {}) {
+  deck = { ...target, done };
+  changed = false;
+  openEdit(row);
 }
 
 function openEdit(row) {
@@ -129,13 +148,43 @@ function openEdit(row) {
       ? 'Se você mudar a frase, a furigana é refeita e o áudio antigo sai do card.'
       : ''
     : 'Este card é de outro modelo do Anki. Códigos entre < > ou [ ] fazem parte dele.';
+  $('#cardEditList').classList.toggle('hidden', listOpen()); // the list is already behind it
   $('#cardEdit').classList.remove('hidden');
 }
 
 const closeEdit = () => $('#cardEdit').classList.add('hidden');
 
-async function saveEdit() {
-  const typed = Object.fromEntries([...document.querySelectorAll('#cardEditFields textarea')].map((t) => [t.dataset.field, t.value]));
+/** After the edit window: back to the list, or to the review it was opened from. */
+const leaveEdit = () => {
+  closeEdit();
+  if (!listOpen()) finish();
+};
+
+/** After a change: the list again or, without it, back to the review. */
+const afterChange = () => {
+  changed = true;
+  closeEdit();
+  return listOpen() ? reload() : finish();
+};
+
+const typedFields = () => Object.fromEntries([...document.querySelectorAll('#cardEditFields textarea')].map((t) => [t.dataset.field, t.value]));
+const dirty = () => Object.entries(typedFields()).some(([name, value]) => value !== field(editing, name).replace(/\r\n?/g, '\n'));
+
+/** From the card to the whole deck, without losing what was typed. */
+async function showList() {
+  if (dirty()) {
+    if (await dialog.ask('Salvar o que você mudou neste card antes de abrir o deck?', { okLabel: 'Salvar', cancelLabel: 'Descartar' })) {
+      if (!(await writeEdit())) return;
+      changed = true;
+    }
+  }
+  closeEdit();
+  await openList();
+}
+
+/** Writes the fields; false when it failed (and the person was told). */
+async function writeEdit() {
+  const typed = typedFields();
   const value = (name) => typed[name] ?? field(editing, name);
   try {
     if (isAnki()) {
@@ -147,12 +196,30 @@ async function saveEdit() {
       await invoke('save_note', { id: editing.id, note });
     }
   } catch (err) {
-    return errorToast(err);
+    errorToast(err);
+    return false;
   }
-  closeEdit();
   toast('Card salvo.');
-  await reload();
+  return true;
 }
+
+/** Esc puts away the window on top; what was typed is never thrown away by a key. */
+function onEscape(e) {
+  const top = [...document.querySelectorAll('.overlay:not(.hidden)')].at(-1);
+  if (e.key !== 'Escape' || e.isComposing || !deck || !top) return;
+  const action = {
+    moveCards: closeMove,
+    cardEdit: () => (dirty() ? toast('Há mudanças não salvas: toque em Salvar, ou no ✕ para descartar.') : leaveEdit()),
+    deckCards: close,
+  }[top.id];
+  if (!action) return;
+  e.stopPropagation(); // the review underneath leaves on Esc
+  action();
+}
+
+const saveEdit = async () => {
+  if (await writeEdit()) await afterChange();
+};
 
 async function remove(ids) {
   const what = ids.length === 1 ? 'este card' : `estes ${ids.length} cards`;
@@ -163,11 +230,10 @@ async function remove(ids) {
   } catch (err) {
     return errorToast(err);
   }
-  closeEdit();
   selecting = false;
   picked.clear();
   toast(`${cards(ids.length)} ${ids.length === 1 ? 'apagado' : 'apagados'}.`);
-  await reload();
+  await afterChange();
 }
 
 let moving = [];
@@ -201,12 +267,11 @@ async function moveTo(to, button) {
       return errorToast(err);
     }
     closeMove();
-    closeEdit();
     selecting = false;
     picked.clear();
     const moved = moving.length - stayed;
     toast(`${cards(moved)} ${moved === 1 ? 'movido' : 'movidos'} para ${to}.` + (stayed ? ` ${stayed} já ${stayed === 1 ? 'existia' : 'existiam'} lá e ${stayed === 1 ? 'ficou' : 'ficaram'} aqui.` : ''));
-    await reload();
+    await afterChange();
   });
 }
 
@@ -217,7 +282,10 @@ export function init() {
     picked.clear();
     paint({ keep: true });
   });
-  $('#deckCardsAdd').addEventListener('click', () => openAddCards(deck.name, deck.dest, reload));
+  $('#deckCardsAdd').addEventListener('click', () => openAddCards(deck.name, deck.dest, () => {
+    changed = true;
+    return reload();
+  }));
   $('#deckCardsSelect').addEventListener('click', () => {
     selecting = !selecting;
     picked.clear();
@@ -250,7 +318,9 @@ export function init() {
     if (act === 'move') openMove([...picked]);
     else if (act === 'delete') remove([...picked]);
   });
-  $('#cardEditClose').addEventListener('click', closeEdit);
+  document.addEventListener('keydown', onEscape, true);
+  $('#cardEditClose').addEventListener('click', leaveEdit);
+  $('#cardEditList').addEventListener('click', (e) => busy(e.currentTarget, showList));
   $('#cardEditSave').addEventListener('click', (e) => busy(e.currentTarget, saveEdit));
   $('#cardEditMove').addEventListener('click', () => openMove([editing.id]));
   $('#cardEditDelete').addEventListener('click', () => remove([editing.id]));

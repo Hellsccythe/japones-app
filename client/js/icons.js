@@ -6,6 +6,8 @@ const PATHS = {
   'chevron-up': 'M18 15l-6-6-6 6',
   'chevron-left': 'M15 18l-6-6 6-6',
   check: 'M20 6 9 17l-5-5',
+  pencil: 'M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5zM15 5l4 4',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   more: 'M12 5h.01M12 12h.01M12 19h.01',
   plus: 'M12 5v14M5 12h14',

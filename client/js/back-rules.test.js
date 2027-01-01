@@ -37,3 +37,7 @@ test('with nothing left to close, ask before leaving the app', () => {
 test('the open details on the home screen close before leaving', () => {
   assert.equal(backAction({ tab: 'frases', homeDetails: true }), 'close-home-details');
 });
+
+test('the box of a word closes before the review', () => {
+  assert.equal(backAction({ ...base, wordPop: true, studying: true }), 'close-word-pop');
+});

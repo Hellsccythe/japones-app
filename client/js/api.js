@@ -6,6 +6,9 @@ export const dialog = window.__TAURI__.dialog;
 
 export const $ = (s) => document.querySelector(s);
 
+/** Is a window over the page? The shortcuts of the page wait meanwhile. */
+export const windowOpen = () => !!$('.overlay:not(.hidden)');
+
 // AnkiConnect and the VOICEVOX program only exist on the PC.
 export const isAndroid = /Android/i.test(navigator.userAgent);
 

@@ -130,6 +130,7 @@ pub struct DeckNote {
 #[derive(Debug, Clone, Serialize)]
 pub struct StudyCard {
     pub card_id: i64,
+    pub note_id: i64,
     pub state: State,
     #[serde(flatten)]
     pub note: NoteInput,
@@ -474,6 +475,16 @@ impl Srs {
         id.map(|id| self.study_card(id, now)).transpose()
     }
 
+    /// A card of `deck_id` as it is now, to draw it again after an edit; `None`
+    /// when it was deleted or moved to another deck.
+    pub fn card_in(&self, deck_id: i64, card_id: i64) -> Result<Option<StudyCard>> {
+        let here = self
+            .conn
+            .query_row("SELECT 1 FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.id = ?1 AND n.deck_id = ?2", [card_id, deck_id], |_| Ok(()))
+            .optional()?;
+        here.map(|()| self.study_card(card_id, now_secs())).transpose()
+    }
+
     fn sched(&self, card_id: i64) -> Result<Sched> {
         Ok(self.conn.query_row(
             "SELECT state, due, stability, difficulty, last_review, lapses FROM cards WHERE id = ?1",
@@ -493,13 +504,14 @@ impl Srs {
 
     fn study_card(&self, card_id: i64, now: i64) -> Result<StudyCard> {
         let sched = self.sched(card_id)?;
-        let note = self.conn.query_row(
-            "SELECT n.word, n.sentence, n.translation, n.note FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.id = ?1",
+        let (note_id, note) = self.conn.query_row(
+            "SELECT n.word, n.sentence, n.translation, n.note, n.id FROM cards c JOIN notes n ON n.id = c.note_id WHERE c.id = ?1",
             [card_id],
-            |r| Ok(NoteInput { word: r.get(0)?, sentence: r.get(1)?, translation: r.get(2)?, note: r.get(3)? }),
+            |r| Ok((r.get(4)?, NoteInput { word: r.get(0)?, sentence: r.get(1)?, translation: r.get(2)?, note: r.get(3)? })),
         )?;
         Ok(StudyCard {
             card_id,
+            note_id,
             state: sched.state,
             note,
             intervals: schedule::preview(&sched, now, DESIRED_RETENTION)?,
@@ -654,6 +666,23 @@ mod tests {
 
         srs.delete_notes(&[one.id]).unwrap();
         assert_eq!(srs.counts(b).unwrap().total, 2);
+        drop(srs);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_card_on_screen_is_read_again_after_an_edit() {
+        let (mut srs, dir) = temp_srs("card-in");
+        let (a, b) = (srs.deck_id("Escrita").unwrap(), srs.deck_id("Frases").unwrap());
+        srs.add_notes(a, &[note("一。")]).unwrap();
+        let card = srs.next_card(a).unwrap().unwrap();
+        assert_eq!(card.note_id, srs.deck_notes(a).unwrap()[0].id);
+        srs.update_note(card.note_id, &note("二。")).unwrap();
+        assert_eq!(srs.card_in(a, card.card_id).unwrap().unwrap().note.sentence, "二。");
+        srs.move_notes(&[card.note_id], b).unwrap();
+        assert!(srs.card_in(a, card.card_id).unwrap().is_none(), "moved away");
+        srs.delete_notes(&[card.note_id]).unwrap();
+        assert!(srs.card_in(b, card.card_id).unwrap().is_none(), "deleted");
         drop(srs);
         let _ = std::fs::remove_dir_all(dir);
     }

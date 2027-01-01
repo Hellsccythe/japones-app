@@ -2,18 +2,19 @@
 // AnkiDroid (phone), reviewed here and recorded there. They sync with AnkiWeb.
 
 import { openAddCards } from './add-cards.js';
-import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid } from './api.js';
+import { $, invoke, toast, busy, escapeHtml, play, playUrl, stopAudio, isAndroid, windowOpen } from './api.js';
 import { ankiMessage } from './anki.js';
 import { initialMode, rateButtons, easeForKey, frameDoc, oneAtATime, latest, texts, syncRetryIn, audioType } from './anki-view.js';
 import { openSection } from './config.js';
 import { deckListHtml, endHtml, hasSubs, nextDeck } from './deck-list.js';
 import { openMenu } from './deck-menu.js';
-import { openDeckCards } from './deck-cards.js';
+import { openDeckCards, openCardEdit } from './deck-cards.js';
+import { drawSentence, clickWord, closeWordPop, watchFrame } from './word-pop.js';
+import { openWordPhrases } from './word-phrases.js';
 import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
-import { tokensHtml } from './render.js';
 import { leaveStudy } from './estudar.js';
-import { speechOf } from './card-rows.js';
+import { ankiRow, speechOf } from './card-rows.js';
 import { ensureReady } from './setup.js';
 import { progress, progressHtml } from './study-rules.js';
 import { furiganaOn, onFuriganaChange } from './study-furigana.js';
@@ -115,15 +116,67 @@ function drawFrame() {
   if (!card || card.kind === 'ours') return;
   $('#ankiSpeak').classList.toggle('hidden', !speech() && !(shown && card.audio_file));
   $('#ankiFrame').srcdoc = frameDoc(card.css, shown ? card.answer : card.question, { furigana: furiganaOn() });
-  // On the phone a long answer can be scrolled; the question lets taps through to the card.
-  $('#ankiFrame').classList.toggle('scrolls', isAndroid && shown);
+}
+
+/** The deck's contents changed in Anki, whose own undo would now take that back, not the answer. */
+function forgetUndo() {
+  if (!isAndroid) session.undoable = [];
+  $('#ankiBackCard').disabled = !session.undoable.length;
+}
+
+/** After cards were added: if the session had run out, start it again to pick them up. */
+function afterAdding() {
+  if (!session) return;
+  forgetUndo();
+  if (!card) start(session.deck);
+  else renderProgress().catch(() => {});
+}
+
+const morePhrases = (word) =>
+  openWordPhrases({ word, deck: session.deck, dest: 'anki', skip: card?.kind === 'ours' ? card.sentence : '', done: afterAdding });
+
+/** The card on screen in the edit window; from there, the whole deck. */
+const editCard = oneAtATime(async () => {
+  if (!card || !session) return;
+  const mine = card;
+  stopAudio();
+  closeWordPop();
+  try {
+    const note = await invoke('anki_card_note', { cardId: mine.card_id });
+    if (card !== mine) return;
+    const deck = decks.find((d) => d.name === session.deck) ?? { name: session.deck };
+    openCardEdit({ ...deck, dest: 'anki', hasSubs: hasSubs(decks, deck) }, ankiRow(note), (changed) => changed && redrawCard(note.id));
+  } catch (err) {
+    errorToast(err);
+  }
+});
+
+/** After an edit: the same card with its new text or, if it left the deck, the next one. */
+async function redrawCard(noteId) {
+  const mine = session;
+  if (!mine) return;
+  forgetUndo();
+  const before = card;
+  const answerShown = shown;
+  try {
+    // A deleted or moved card may still be on Anki's screen: only the deck's list tells.
+    const here = before && (await invoke('anki_notes', { deck: mine.deck })).some((n) => n.id === noteId);
+    const next = here ? await invoke('anki_review_reload') : await invoke('anki_review_start', { deck: mine.deck });
+    if (session !== mine || card !== before) return;
+    showCard(next);
+    if (next && next.card_id === before?.card_id && answerShown) showAnswer({ quiet: true });
+  } catch (err) {
+    errorToast(err);
+  }
 }
 
 function showCard(next) {
   card = next;
+  closeWordPop();
   shown = false;
   stopAudio();
   const done = !card;
+  $('#ankiEdit').disabled = done;
   $('#ankiBackCard').disabled = !session.undoable.length;
   $('#ankiCard').classList.toggle('hidden', done);
   $('#ankiShowRow').classList.toggle('hidden', done);
@@ -137,7 +190,7 @@ function showCard(next) {
   $('#ankiSpeak').classList.add('hidden');
   $('#ankiFrame').classList.toggle('hidden', ours);
   if (ours) {
-    $('#ankiSentence').innerHTML = tokensHtml(card.tokens);
+    drawSentence($('#ankiSentence'), card.tokens, card.sentence).catch(console.error);
     $('#ankiTranslation').textContent = card.translation;
     $('#ankiNote').textContent = card.note;
     $('#ankiBack').classList.add('hidden');
@@ -150,6 +203,7 @@ function showCard(next) {
 function showAnswer({ quiet = false } = {}) {
   if (!card || shown) return;
   shown = true;
+  closeWordPop();
   if (card.kind === 'ours') {
     $('#ankiBack').classList.remove('hidden');
     if (!quiet && $('#autoPlay').checked) $('#ankiPlay').click();
@@ -326,6 +380,7 @@ function closeSession() {
   opening.drop();
   session = null;
   card = null;
+  closeWordPop();
   stopAudio();
   $('#ankiSession').classList.add('hidden');
   $('#ankiDecks').classList.remove('hidden');
@@ -409,18 +464,14 @@ export function init() {
     $('#ankiDone [data-undo]')?.remove();
     flush();
   });
-  // After adding: if the session had run out, start it again to pick up the new cards.
-  $('#ankiAdd').addEventListener('click', () => session && openAddCards(session.deck, 'anki', () => {
-    if (!session) return;
-    // Anki's undo would now take back the new cards, not the answer.
-    if (!isAndroid) session.undoable = [];
-    $('#ankiBackCard').disabled = !session.undoable.length;
-    if (!card) start(session.deck);
-  }));
-  // The whole card answers a tap, not just the text (easier while listening).
+  $('#ankiAdd').addEventListener('click', () => session && openAddCards(session.deck, 'anki', afterAdding));
+  $('#ankiEdit').addEventListener('click', editCard);
+  // The card turns with a tap anywhere but on a word, which opens its own box.
+  const wordOpts = () => ({ answered: shown, more: morePhrases });
   $('#ankiCard').addEventListener('click', (e) => {
-    if (!e.target.closest('button')) showAnswer();
+    if (!e.target.closest('button') && !clickWord(e, e.currentTarget, wordOpts())) showAnswer();
   });
+  $('#ankiFrame').addEventListener('load', (e) => watchFrame(e.currentTarget, wordOpts, () => showAnswer()));
   $('#ankiRateRow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ease]');
     if (b) rate(Number(b.dataset.ease));
@@ -430,11 +481,15 @@ export function init() {
   $('#ankiSpeak').addEventListener('click', (e) => playCard(e.currentTarget));
 
   document.addEventListener('keydown', (e) => {
-    if (!session || mode() !== 'anki' || !$('#tab-estudar').classList.contains('active')) return;
+    if (!session || windowOpen() || mode() !== 'anki' || !$('#tab-estudar').classList.contains('active')) return;
     if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') leave();
     else if (e.key === 'r' || e.key === 'R') playCard($(card?.kind === 'ours' ? '#ankiPlay' : '#ankiSpeak'));
     else if (e.key === 'z' || e.key === 'Z') goBack();
+    else if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault(); // it would be typed in the window
+      editCard();
+    }
     else if (!card) return;
     else if (!shown && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();

@@ -390,6 +390,15 @@ impl<B: Bridge> Reviewer for AnkiDroid<B> {
         Ok(Some(card))
     }
 
+    /// The same turn again: the front of AnkiDroid's queue may have changed meanwhile.
+    async fn reload_card(&self) -> Result<Option<CurrentCard>> {
+        {
+            let mut state = self.state.lock().await;
+            state.back = state.turn.clone();
+        }
+        self.current_card().await
+    }
+
     /// Holds the answer (see [`Waiting`]) and sends the one before it. What
     /// counts is the card on screen, not the next one in AnkiDroid's queue: a
     /// learning card that comes due meanwhile takes the front of it.
@@ -550,6 +559,21 @@ mod tests {
         let schedule = calls(&log, "query").into_iter().find(|a| a["path"] == "schedule").unwrap();
         assert_eq!(schedule["selection"], "limit=?, deckID=?");
         assert_eq!(schedule["args"], json!(["1", "1796684614005"]));
+    }
+
+    #[tokio::test]
+    async fn the_card_on_screen_is_reloaded_even_if_the_queue_changed() {
+        let moved = Arc::new(Mutex::new(false));
+        let flag = moved.clone();
+        let (d, _) = droid_with(move |_, a| {
+            (a["path"] == "schedule" && *flag.lock().unwrap())
+                .then(|| Ok(json!({"rows": [{"note_id": "5", "ord": "0", "button_count": "4", "next_review_times": "[]"}]})))
+        });
+        d.start_review("Japonês").await.unwrap();
+        d.current_card().await.unwrap();
+        *moved.lock().unwrap() = true;
+        assert_eq!(d.reload_card().await.unwrap().unwrap().card_id, CARD);
+        assert!(matches!(d.answer(CARD, 3).await.unwrap(), Answered::Counted));
     }
 
     #[tokio::test]
