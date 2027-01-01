@@ -5,6 +5,8 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.5.2]
+
 - **Editar o card na revisão**: o lápis no alto da tela (ou a tecla E) abre o card para corrigir a frase, a tradução ou a nota, nos decks do app e nos do Anki. Ao salvar, a revisão continua no mesmo card, já com o texto novo.
 - **O deck inteiro a partir da edição**: **Ver todos os cards do deck** abre a lista para procurar e editar qualquer outro card, e voltar traz você para a revisão.
 - **Mais frases com uma palavra**: clique (ou toque) numa palavra da frase para ver o que ela significa e abrir outras frases com ela. Cada uma entra no deck que você está estudando com um toque, sem copiar nem digitar. Antes da resposta, o significado fica escondido até você pedir.
