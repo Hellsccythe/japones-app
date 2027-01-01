@@ -203,7 +203,9 @@ export function init() {
   });
   // Before the study screen's own Esc, which leaves the review.
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeWordPop() && e.stopPropagation(), true);
-  document.addEventListener('click', (e) => !e.target.closest('#wordPop, .study .card') && closeWordPop());
+  // The path, not the parents: the button pressed may be gone by now, with the box redrawn.
+  const keeps = (el) => el.id === 'wordPop' || el.matches?.('.study .card');
+  document.addEventListener('click', (e) => !e.composedPath().some(keeps) && closeWordPop());
   addEventListener('resize', closeWordPop);
   addEventListener('scroll', closeWordPop, { capture: true, passive: true });
 }
