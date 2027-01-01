@@ -19,6 +19,8 @@ import * as covers from './covers.js';
 import * as studyFurigana from './study-furigana.js';
 import * as deckMenu from './deck-menu.js';
 import * as deckCards from './deck-cards.js';
+import * as wordPop from './word-pop.js';
+import * as wordPhrases from './word-phrases.js';
 import * as zoom from './zoom.js';
 import { askStyle } from './style-picker.js';
 
@@ -43,7 +45,7 @@ document.addEventListener('click', (e) => {
   window.__TAURI__.opener.openUrl(a.href).catch((err) => toast(String(err), true));
 });
 
-for (const m of [frases, estudar, estudarAnki, texto, config, setup, home, update, send, back, addCards, covers, studyFurigana, deckMenu, deckCards, zoom]) m.init();
+for (const m of [frases, estudar, estudarAnki, texto, config, setup, home, update, send, back, addCards, covers, studyFurigana, deckMenu, deckCards, wordPop, wordPhrases, zoom]) m.init();
 
 $('#statusDot').addEventListener('click', (e) => config.openSection(e.currentTarget.dataset.section || 'sobre'));
 

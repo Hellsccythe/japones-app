@@ -56,6 +56,8 @@ pub trait Reviewer {
     async fn start_review(&self, deck: &str) -> Result<()>;
     /// `None` when there is nothing left to review.
     async fn current_card(&self) -> Result<Option<CurrentCard>>;
+    /// The card on screen again, with its text as it is now (after an edit).
+    async fn reload_card(&self) -> Result<Option<CurrentCard>>;
     async fn answer(&self, card_id: i64, ease: u8) -> Result<Answered>;
     /// Whether the last answer can still be taken back.
     async fn can_undo(&self) -> bool;
@@ -143,6 +145,11 @@ impl Reviewer for AnkiConnect {
             self.quick("guiStartCardTimer", json!({})).await?;
         }
         Ok(card)
+    }
+
+    /// Anki reads the note again by itself.
+    async fn reload_card(&self) -> Result<Option<CurrentCard>> {
+        self.current_card().await
     }
 
     /// Answers `card_id` with `ease`, if it is still the card on screen.

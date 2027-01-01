@@ -5,6 +5,14 @@ As notas de cada versão saem daqui para a página de releases do GitHub
 
 ## [Não lançado]
 
+## [0.5.2]
+
+- **Editar o card na revisão**: o lápis no alto da tela (ou a tecla E) abre o card para corrigir a frase, a tradução ou a nota, nos decks do app e nos do Anki. Ao salvar, a revisão continua no mesmo card, já com o texto novo.
+- **O deck inteiro a partir da edição**: **Ver todos os cards do deck** abre a lista para procurar e editar qualquer outro card, e voltar traz você para a revisão.
+- **Mais frases com uma palavra**: clique (ou toque) numa palavra da frase para ver o que ela significa e abrir outras frases com ela. Cada uma entra no deck que você está estudando com um toque, sem copiar nem digitar. Antes da resposta, o significado fica escondido até você pedir.
+- **Selecionar o texto do card com o mouse** não vira mais o card, e o trecho selecionado também serve para procurar frases. Vale para os cards do Anki criados fora do app.
+- **Esc fecha as janelas dos cards do deck**, sem jogar fora o que foi digitado.
+
 ## [0.5.1]
 
 - **Corrigido: a atualização no Windows podia parar em "Falha ao fechar Japonês App"**. O instalador tentava fechar o app enquanto ele ainda estava saindo e desistia na hora. Agora ele espera o app sair, insiste e, se mesmo assim não der, deixa tentar de novo.

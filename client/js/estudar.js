@@ -1,12 +1,14 @@
 // "Estudar" tab: decks, deck options, backup and the review session.
 
 import { openAddCards } from './add-cards.js';
-import { $, invoke, dialog, toast, busy, play, stopAudio } from './api.js';
-import { tokensHtml } from './render.js';
+import { $, invoke, dialog, toast, busy, play, stopAudio, windowOpen } from './api.js';
 import { deckListHtml, endHtml, hasSubs, nextDeck } from './deck-list.js';
 import { openMenu } from './deck-menu.js';
 import { oneAtATime } from './anki-view.js';
-import { openDeckCards } from './deck-cards.js';
+import { openDeckCards, openCardEdit } from './deck-cards.js';
+import { appRow } from './card-rows.js';
+import { drawSentence, clickWord, closeWordPop } from './word-pop.js';
+import { openWordPhrases } from './word-phrases.js';
 import { loadCovers, coverFor, openCover } from './covers.js';
 import { coverKey } from './cover-rules.js';
 import { progress, progressHtml } from './study-rules.js';
@@ -89,7 +91,35 @@ function refreshStudy() {
   else renderProgress().catch(() => {});
 }
 
+/** The card on screen in the edit window; from there, the whole deck. */
+function editCard() {
+  if (!studyDeck || !studyCard) return;
+  stopAudio();
+  closeWordPop();
+  const target = { id: studyDeck.id, name: studyDeck.name, dest: 'app', hasSubs: hasSubs(decks, studyDeck) };
+  openCardEdit(target, appRow({ ...studyCard, id: studyCard.note_id }), (changed) => changed && redrawCard());
+}
+
+/** After an edit: the same card with its new text or, if it left the deck, the next one. */
+async function redrawCard() {
+  if (!studyDeck) return;
+  if (!studyCard) return nextCard();
+  const answerShown = !$('#cardBack').classList.contains('hidden');
+  try {
+    const card = await invoke('reload_card', { deckId: studyDeck.id, cardId: studyCard.card_id });
+    if (!card) return nextCard();
+    showCard(card);
+    if (answerShown) showAnswer({ quiet: true });
+  } catch (e) {
+    toast(String(e), true);
+  }
+}
+
+const morePhrases = (word) =>
+  openWordPhrases({ word, deck: studyDeck.name, dest: 'app', skip: studyCard?.sentence, done: refreshStudy });
+
 export function leaveStudy() {
+  closeWordPop();
   studyDeck = null;
   studyCard = null;
   stopAudio();
@@ -142,16 +172,17 @@ const goBack = oneAtATime(async () => {
 
 function showCard(card) {
   studyCard = card;
+  closeWordPop();
   $('#studyBack').disabled = !undoable.length;
   const done = !studyCard;
+  $('#studyEdit').disabled = done;
   $('#card').classList.toggle('hidden', done);
   $('#showRow').classList.toggle('hidden', done);
   $('#rateRow').classList.add('hidden');
   $('#studyDone').classList.toggle('hidden', !done);
   renderProgress().catch(() => {});
   if (done) return renderEnd().catch((e) => toast(String(e), true));
-  const colored = studyCard.tokens?.length;
-  $('#cardSentence').innerHTML = colored ? tokensHtml(studyCard.tokens) : studyCard.furigana_html;
+  drawSentence($('#cardSentence'), studyCard.tokens, studyCard.sentence).catch(console.error);
   $('#cardTranslation').textContent = studyCard.translation;
   $('#cardNote').textContent = studyCard.note;
   $('#cardBack').classList.add('hidden');
@@ -163,6 +194,7 @@ function showCard(card) {
 
 function showAnswer({ quiet = false } = {}) {
   if (!studyCard) return;
+  closeWordPop();
   $('#cardBack').classList.remove('hidden');
   $('#showRow').classList.add('hidden');
   $('#rateRow').classList.remove('hidden');
@@ -298,9 +330,12 @@ export function init() {
   $('#showAnswer').addEventListener('click', () => showAnswer());
   $('#studyBack').addEventListener('click', goBack);
   $('#studyAdd').addEventListener('click', () => studyDeck && openAddCards(studyDeck.name, 'app', refreshStudy));
-  // The whole card answers a tap, not just the text (easier while listening).
+  $('#studyEdit').addEventListener('click', editCard);
+  // The card turns with a tap anywhere but on a word, which opens its own box.
   $('#card').addEventListener('click', (e) => {
-    if (!e.target.closest('button') && $('#rateRow').classList.contains('hidden')) showAnswer();
+    if (e.target.closest('button') || !studyCard) return;
+    const answered = !$('#cardBack').classList.contains('hidden');
+    if (!clickWord(e, e.currentTarget, { answered, more: morePhrases }) && !answered) showAnswer();
   });
   $('#cardPlay').addEventListener('click', (e) => studyCard && play(studyCard.sentence, e.currentTarget));
   $('#autoPlay').addEventListener('change', (e) => {
@@ -318,7 +353,7 @@ export function init() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!studyDeck || $('#localStudy').classList.contains('hidden') || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!studyDeck || windowOpen() || $('#localStudy').classList.contains('hidden') || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if ($('#rateRow').classList.contains('hidden')) showAnswer();
@@ -326,6 +361,10 @@ export function init() {
     } else if (['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key));
     else if (e.key === 'r' || e.key === 'R') $('#cardPlay').click();
     else if (e.key === 'z' || e.key === 'Z') goBack();
+    else if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault(); // it would be typed in the window
+      editCard();
+    }
     else if (e.key === 'Escape') leaveStudy();
   });
 }

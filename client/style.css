@@ -488,8 +488,7 @@ button.card-row.on { background: var(--accent-soft); }
 .menu-list button:hover:not(:disabled) { background: var(--surface-2); filter: none; }
 .menu-list small { margin-left: auto; color: var(--muted); }
 .menu-list [data-new] { color: var(--accent); }
-#ankiFrame { width: 100%; flex: 1; min-height: 300px; border: none; border-radius: inherit; background: #fff; pointer-events: none; }
-#ankiFrame.scrolls { pointer-events: auto; }
+#ankiFrame { width: 100%; flex: 1; min-height: 300px; border: none; border-radius: inherit; background: #fff; }
 #ankiCard { position: relative; }
 #ankiSpeak { position: absolute; top: 12px; right: 12px; z-index: 1; width: 42px; height: 42px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 
@@ -522,6 +521,21 @@ button.card-row.on { background: var(--accent-soft); }
 .counts .zero { color: var(--faint); }
 .study .back .play { width: 48px; height: 48px; margin-top: 8px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 #card, #ankiCard { cursor: pointer; }
+/* The words of the card: clicked for their box, or selected with the mouse. */
+.card :is(.sentence, .translation, .meta) { user-select: text; }
+@media (hover: hover) { .card .ph:hover:not(.hit) { background: var(--surface-2); box-shadow: 0 0 0 3px var(--surface-2); } }
+.word-pop { position: fixed; z-index: 6; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); line-height: 1.5; text-align: left; }
+.word-pop strong { display: block; font-size: 18px; }
+.word-pop small { display: block; color: var(--muted); font-size: 13px; }
+.word-pop .link { padding: 2px 0; color: var(--accent); }
+.wp-actions { margin-top: 10px; }
+.wp-actions button { width: 100%; }
+.wp-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.page > .sheet > .hint, .page > .sheet > .sw-row { flex: none; margin: 0; }
+.wp-more { justify-content: center; padding-bottom: 8px; }
+.ex .add { min-height: 36px; padding: 6px 12px; }
+.ex .add.done { color: var(--ok); border-color: transparent; background: none; opacity: 1; }
+#cardEditList { width: 100%; margin-bottom: 4px; }
 .study .card { display: flex; flex-direction: column; justify-content: center; min-height: 380px; border-color: transparent; border-radius: 18px; box-shadow: 0 2px 10px rgb(0 0 0 / .08); }
 .study .card:has(#ankiFrame:not(.hidden)) { padding: 0; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 24px; text-align: center; min-height: 220px; }

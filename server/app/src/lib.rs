@@ -246,9 +246,10 @@ async fn anki_review_start(app: tauri::AppHandle, engine: State<'_, Engine>, dec
     with_cards!(app, engine, from => engine.anki_review_start(from, &deck).await)
 }
 
+/// The card on screen again, after an edit.
 #[tauri::command]
-async fn anki_review_current(app: tauri::AppHandle, engine: State<'_, Engine>) -> CmdResult<Option<engine::AnkiCardView>> {
-    with_cards!(app, engine, from => engine.anki_review_current(from).await)
+async fn anki_review_reload(app: tauri::AppHandle, engine: State<'_, Engine>) -> CmdResult<Option<engine::AnkiCardView>> {
+    with_cards!(app, engine, from => engine.anki_review_reload(from).await)
 }
 
 #[tauri::command]
@@ -495,6 +496,11 @@ async fn anki_notes(app: tauri::AppHandle, engine: State<'_, Engine>, deck: Stri
 }
 
 #[tauri::command]
+async fn anki_card_note(app: tauri::AppHandle, engine: State<'_, Engine>, card_id: i64) -> CmdResult<engine::AnkiNote> {
+    with_cards!(app, engine, from => engine.anki_card_note(from, card_id).await)
+}
+
+#[tauri::command]
 async fn anki_save_note(app: tauri::AppHandle, engine: State<'_, Engine>, id: i64, fields: Vec<engine::AnkiField>, new_sentence: bool) -> CmdResult<()> {
     with_cards!(app, engine, to => engine.anki_save_note(to, id, fields, new_sentence).await)
 }
@@ -532,6 +538,11 @@ fn add_to_deck(engine: State<'_, Engine>, deck: String, cards: Vec<CardInput>) -
 #[tauri::command]
 fn next_card(engine: State<'_, Engine>, deck_id: i64) -> CmdResult<Option<StudyView>> {
     engine.next_card(deck_id).map_err(err)
+}
+
+#[tauri::command]
+fn reload_card(engine: State<'_, Engine>, deck_id: i64, card_id: i64) -> CmdResult<Option<StudyView>> {
+    engine.reload_card(deck_id, card_id).map_err(err)
 }
 
 #[tauri::command]
@@ -618,7 +629,8 @@ pub fn run() {
             anki_test,
             anki_decks,
             anki_review_start,
-            anki_review_current,
+            anki_review_reload,
+            anki_card_note,
             anki_review_answer,
             anki_review_undo,
             anki_review_flush,
@@ -661,6 +673,7 @@ pub fn run() {
             remove_deck_cover,
             add_to_deck,
             next_card,
+            reload_card,
             answer_card,
             undo_answer,
             backup_study,

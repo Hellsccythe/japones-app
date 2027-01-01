@@ -876,6 +876,11 @@ impl Engine {
         card.map(|c| anki_study::view_of(&self.analyzer, c)).transpose()
     }
 
+    pub async fn anki_review_reload(&self, from: &impl Reviewer) -> Result<Option<AnkiCardView>> {
+        let card = from.reload_card().await?;
+        card.map(|c| anki_study::view_of(&self.analyzer, c)).transpose()
+    }
+
     pub async fn anki_review_answer(&self, from: &impl Reviewer, card_id: i64, ease: u8) -> Result<AnkiAnswer> {
         let counted = matches!(from.answer(card_id, ease).await?, anki::review::Answered::Counted);
         let next = self.anki_review_current(from).await;
@@ -909,6 +914,10 @@ impl Engine {
 
     pub async fn anki_notes(&self, from: &impl Manager, deck: &str) -> Result<Vec<anki::manage::Note>> {
         Ok(from.deck_notes(deck).await?)
+    }
+
+    pub async fn anki_card_note(&self, from: &impl Manager, card_id: i64) -> Result<anki::manage::Note> {
+        Ok(from.card_note(card_id).await?)
     }
 
     /// Saves the fields of a note. With `new_sentence`, a note of this app gets
@@ -994,6 +1003,12 @@ impl Engine {
 
     pub fn next_card(&self, deck_id: i64) -> Result<Option<StudyView>> {
         let card = self.srs.lock().unwrap().next_card(deck_id)?;
+        card.map(|card| self.study_view(card)).transpose()
+    }
+
+    /// The card on screen as it is after an edit; `None` if it left the deck.
+    pub fn reload_card(&self, deck_id: i64, card_id: i64) -> Result<Option<StudyView>> {
+        let card = self.srs.lock().unwrap().card_in(deck_id, card_id)?;
         card.map(|card| self.study_view(card)).transpose()
     }
 

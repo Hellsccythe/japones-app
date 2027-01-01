@@ -29,6 +29,8 @@ pub struct Field {
 pub trait Manager {
     /// The notes with a card in `deck` itself (subdecks have their own list).
     async fn deck_notes(&self, deck: &str) -> Result<Vec<Note>>;
+    /// The note a card on the study screen was made from.
+    async fn card_note(&self, card_id: i64) -> Result<Note>;
     /// Writes every field of a note, in order.
     async fn save_note(&self, id: i64, fields: &[Field]) -> Result<()>;
     /// Moves the cards these notes have in `from` to `to` (created if needed); progress goes along.
@@ -44,32 +46,35 @@ fn only_deck(deck: &str) -> String {
     format!("deck:\"{deck}\" -deck:\"{deck}::*\"")
 }
 
+/// A note as AnkiConnect writes it in `notesInfo` and, with its id under another name, in `cardsInfo`.
+fn note_in(row: &Value, id: &str) -> Option<Note> {
+    let mut fields: Vec<(i64, Field)> = row["fields"]
+        .as_object()?
+        .iter()
+        .map(|(name, f)| {
+            let value = f["value"].as_str().unwrap_or_default().to_string();
+            (f["order"].as_i64().unwrap_or(0), Field { name: name.clone(), value })
+        })
+        .collect();
+    fields.sort_by_key(|(order, _)| *order);
+    Some(Note {
+        id: row[id].as_i64()?,
+        ours: row["modelName"] == MODEL_NAME,
+        fields: fields.into_iter().map(|(_, f)| f).collect(),
+    })
+}
+
 impl Manager for AnkiConnect {
     async fn deck_notes(&self, deck: &str) -> Result<Vec<Note>> {
         self.check().await?;
         let ids = self.call("findNotes", json!({"query": only_deck(deck)})).await?;
         let notes = self.call("notesInfo", json!({"notes": ids})).await?;
-        Ok(notes
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|n| {
-                let mut fields: Vec<(i64, Field)> = n["fields"]
-                    .as_object()?
-                    .iter()
-                    .map(|(name, f)| {
-                        let value = f["value"].as_str().unwrap_or_default().to_string();
-                        (f["order"].as_i64().unwrap_or(0), Field { name: name.clone(), value })
-                    })
-                    .collect();
-                fields.sort_by_key(|(order, _)| *order);
-                Some(Note {
-                    id: n["noteId"].as_i64()?,
-                    ours: n["modelName"] == MODEL_NAME,
-                    fields: fields.into_iter().map(|(_, f)| f).collect(),
-                })
-            })
-            .collect())
+        Ok(notes.as_array().into_iter().flatten().filter_map(|n| note_in(n, "noteId")).collect())
+    }
+
+    async fn card_note(&self, card_id: i64) -> Result<Note> {
+        let info = self.call("cardsInfo", json!({"cards": [card_id]})).await?;
+        note_in(&info[0], "note").ok_or_else(|| Error::Connect("o card não existe mais no Anki".into()))
     }
 
     async fn save_note(&self, id: i64, fields: &[Field]) -> Result<()> {
@@ -103,18 +108,25 @@ fn id_in(row: &Value, name: &str) -> Result<i64> {
     text(row, name).parse().map_err(|_| Error::Droid(format!("resposta sem {name}")))
 }
 
+/// A note type: whether it is ours and the names of its fields.
+fn model_in(row: &Value) -> (bool, Vec<String>) {
+    (text(row, "name") == MODEL_NAME, text(row, "field_names").split('\u{1f}').map(String::from).collect())
+}
+
+fn droid_note(id: i64, row: &Value, (ours, names): &(bool, Vec<String>)) -> Note {
+    let fields = text(row, "flds")
+        .split('\u{1f}')
+        .enumerate()
+        .map(|(i, v)| Field { name: names.get(i).cloned().unwrap_or_else(|| format!("Campo {}", i + 1)), value: v.into() })
+        .collect();
+    Note { id, ours: *ours, fields }
+}
+
 impl<B: Bridge> Manager for AnkiDroid<B> {
     async fn deck_notes(&self, deck: &str) -> Result<Vec<Note>> {
         self.check_access().await?;
-        let models: HashMap<String, (bool, Vec<String>)> = self
-            .query("models", None, &[])
-            .await?
-            .iter()
-            .map(|m| {
-                let names = text(m, "field_names").split('\u{1f}').map(String::from).collect();
-                (text(m, "_id").to_string(), (text(m, "name") == MODEL_NAME, names))
-            })
-            .collect();
+        let models: HashMap<String, (bool, Vec<String>)> =
+            self.query("models", None, &[]).await?.iter().map(|m| (text(m, "_id").to_string(), model_in(m))).collect();
         // A search with no match answers with no rows at all, which here only means "none".
         let args = json!({"path": "notes", "selection": only_deck(deck), "args": [], "projection": ["_id", "mid", "flds"]});
         let reply = self.call("query", args).await?;
@@ -123,15 +135,18 @@ impl<B: Bridge> Manager for AnkiDroid<B> {
             .into_iter()
             .flatten()
             .map(|row| {
-                let (ours, names) = models.get(text(row, "mid")).cloned().unwrap_or_default();
-                let fields = text(row, "flds")
-                    .split('\u{1f}')
-                    .enumerate()
-                    .map(|(i, v)| Field { name: names.get(i).cloned().unwrap_or_else(|| format!("Campo {}", i + 1)), value: v.into() })
-                    .collect();
-                Ok(Note { id: id_in(row, "_id")?, ours, fields })
+                let model = models.get(text(row, "mid")).cloned().unwrap_or_default();
+                Ok(droid_note(id_in(row, "_id")?, row, &model))
             })
             .collect()
+    }
+
+    async fn card_note(&self, card_id: i64) -> Result<Note> {
+        let id = card_id / 1000; // see droid::card_id
+        let gone = || Error::Droid("o card sumiu".into());
+        let note = self.query(&format!("notes/{id}"), None, &[]).await?.into_iter().next().ok_or_else(gone)?;
+        let models = self.query(&format!("models/{}", text(&note, "mid")), None, &[]).await?;
+        Ok(droid_note(id, &note, &model_in(models.first().ok_or_else(gone)?)))
     }
 
     async fn save_note(&self, id: i64, fields: &[Field]) -> Result<()> {
@@ -182,6 +197,8 @@ mod tests {
                 "version" => json!(6),
                 "findNotes" => json!([10]),
                 "findCards" => json!([100, 101]),
+                "cardsInfo" => json!([{"cardId": 100, "note": 10, "modelName": "Japones App", "fields": {
+                    "Sentence": {"value": "猫です。", "order": 1}, "Word": {"value": "猫", "order": 0}}}]),
                 "notesInfo" => json!([{"noteId": 10, "modelName": "Básico", "fields": {
                     "Verso": {"value": "todo o país", "order": 1}, "Frente": {"value": "全国", "order": 0}}}]),
                 _ => Value::Null,
@@ -200,6 +217,13 @@ mod tests {
         let (client, _) = anki().await;
         let notes = client.deck_notes("Escrita").await.unwrap();
         assert_eq!(notes, [Note { id: 10, ours: false, fields: vec![field("Frente", "全国"), field("Verso", "todo o país")] }]);
+    }
+
+    #[tokio::test]
+    async fn the_note_of_a_card_is_found_on_both() {
+        let ours = Note { id: 10, ours: true, fields: vec![field("Word", "猫"), field("Sentence", "猫です。")] };
+        assert_eq!(anki().await.0.card_note(100).await.unwrap(), ours);
+        assert_eq!(phone().0.card_note(10_000).await.unwrap(), ours);
     }
 
     #[tokio::test]
@@ -222,6 +246,8 @@ mod tests {
                 ("query", "models") => json!({"rows": [
                     {"_id": "7", "name": MODEL_NAME, "field_names": "Word\u{1f}Sentence"},
                     {"_id": "8", "name": "Básico", "field_names": "Frente"}]}),
+                ("query", "notes/10") => json!({"rows": [{"_id": "10", "mid": "7", "flds": "猫\u{1f}猫です。"}]}),
+                ("query", "models/7") => json!({"rows": [{"_id": "7", "name": MODEL_NAME, "field_names": "Word\u{1f}Sentence"}]}),
                 ("query", "notes") => json!({"rows": [
                     {"_id": "10", "mid": "7", "flds": "猫\u{1f}猫です。"}, {"_id": "11", "mid": "8", "flds": "全国\u{1f}extra"}]}),
                 ("query", "decks") => json!({"rows": [

@@ -1,7 +1,7 @@
 // The furigana button of the review: one choice for every card, in this app's
 // decks and in Anki's, kept until it's changed.
 
-import { $ } from './api.js';
+import { $, windowOpen } from './api.js';
 
 const KEY = 'studyFurigana';
 let on = true;
@@ -36,7 +36,7 @@ export function init() {
   document.querySelectorAll('.furi-btn').forEach((b) => b.addEventListener('click', toggle));
   document.addEventListener('keydown', (e) => {
     const studying = document.querySelector('#tab-estudar.active .study:not(.hidden)');
-    if (!studying || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!studying || windowOpen() || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'f' || e.key === 'F') toggle();
   });
   paint();

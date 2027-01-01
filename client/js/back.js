@@ -4,11 +4,12 @@
 import { $, invoke, isAndroid } from './api.js';
 import { backAction } from './back-rules.js';
 import { showHome } from './home.js';
+import { closeWordPop } from './word-pop.js';
 
 const shown = (el) => !!el && el.getClientRects().length > 0;
 const click = (sel) => $(sel)?.click();
 
-const CLOSE = '#sendClose, #setupClose, #quickClose, #closeLicenses, #addCardsClose, #coverClose, #modelAskClose, #deckCardsClose, #deckMenuClose, #cardEditClose, #moveCardsClose';
+const CLOSE = '#sendClose, #setupClose, #quickClose, #closeLicenses, #addCardsClose, #coverClose, #modelAskClose, #deckCardsClose, #deckMenuClose, #cardEditClose, #wordPhrasesClose, #moveCardsClose';
 
 /** The open window on top, if any (the exit question aside). */
 function topOverlay() {
@@ -25,6 +26,7 @@ function state() {
       canBack: shown(overlay.querySelector('#sendBack')),
       canClose: !!overlay.querySelector(CLOSE),
     },
+    wordPop: shown($('#wordPop')),
     deckEdit: shown($('#deckEdit')),
     selection: shown($('#selBar')) || shown($('#textSelBar')),
     studying: shown($('#studyView')) || shown($('#ankiSession')),
@@ -42,6 +44,7 @@ const ACTIONS = {
   'overlay-back': () => topOverlay().querySelector('#sendBack').click(),
   'overlay-close': () => topOverlay().querySelector(CLOSE).click(),
   stay: () => {},
+  'close-word-pop': closeWordPop,
   'close-deck-edit': () => click('#closeDeckEdit'),
   'clear-selection': () => (shown($('#selBar')) ? click('#clearSel') : click('#textClearSel')),
   'leave-study': () => (shown($('#studyView')) ? click('#leaveStudy') : click('#ankiLeave')),

@@ -66,8 +66,8 @@ export function latest() {
 }
 
 /**
- * A card of another note type as a document for an `<iframe sandbox="">`: the
- * sandbox stops its scripts, and the policy stops it loading anything.
+ * A card of another note type as a document for a sandboxed `<iframe>` without
+ * `allow-scripts`: no script of the card runs, and the policy stops it loading anything.
  * Without `furigana` the readings written as `<ruby>` are left out.
  */
 export function frameDoc(css, html, { furigana = true } = {}) {
